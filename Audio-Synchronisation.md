@@ -22,20 +22,11 @@ Your VCR doesn't play at exactly 25fps (PAL) or 29.97fps (NTSC). It might be 25.
 
 The toolkit uses a three-part solution:
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                     AUDIO SYNC PIPELINE                        │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│  1. Clockgen Lite        Synchronises capture clocks            │
-│         ↓                                                       │
-│  2. Offset Calculation   Measures start time difference         │
-│         ↓                                                       │
-│  3. VhsDecodeAutoAlign   Compensates for VCR speed variation   │
-│         ↓                                                       │
-│  PERFECTLY SYNCED AUDIO                                        │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    A["Clockgen Lite<br/>(synchronises capture clocks)"] --> B["Offset Calculation<br/>(measures audio_delay)"]
+    B --> C["VhsDecodeAutoAudioAlign<br/>(corrects VCR speed wobble)"]
+    C --> D["Perfectly Synced Audio<br/>(in _final.mkv)"]
 ```
 
 ### Part 1: Clockgen Lite
@@ -49,11 +40,14 @@ The toolkit uses a three-part solution:
 
 ### Part 2: Initial Offset Calculation
 
-Even with synchronised clocks, the two capture processes start at slightly different times. The toolkit measures this offset through:
+Even with synchronised clocks, the two capture processes start at slightly different times. The toolkit measures this offset using the **[[VHS Timecode Calibration|VHS-Timecode-Calibration]]** system:
 
-- Precision timing measurement between captures
-- Hardware-specific calibration
-- Automatic application during final muxing
+1. **Generate** a calibration video with embedded timecodes (visual + audio FSK)
+2. **Record** to VHS and capture back
+3. **Analyse** to compare where the same timecode appears in video vs audio
+4. **Save** the measured offset to configuration
+
+The offset is typically 500-700ms and remains consistent for your hardware setup. Once calibrated, the offset is automatically applied during capture.
 
 ### Part 3: VhsDecodeAutoAudioAlign
 
@@ -128,7 +122,7 @@ Results won't be as perfect as with Clockgen Lite, but are still much better tha
 
 ### Audio is offset but consistent
 
-The initial offset calculation may be wrong. Try adjusting the offset in your configuration.
+The initial offset calibration may be wrong. Run the [[VHS Timecode Calibration|VHS-Timecode-Calibration]] process to measure the correct offset for your hardware setup. The offset is stored in `audio_delay` in your configuration.
 
 ### Audio drifts over time
 
@@ -180,6 +174,67 @@ This file contains per-field timing information that makes precision alignment p
 ```
 
 The `fields` array maps each video field to its exact position in the RF capture, enabling sample-accurate audio alignment.
+
+## Audio Sample Rate and Format in Output
+
+The audio is captured at **78125 Hz** — the native rate of the clockgen-Lite ADC. This is non-standard and most NLEs (DaVinci Resolve, Premiere, etc.) either reject it outright or resample it themselves at lower quality. The toolkit handles this by resampling once at the final-mux step, using `aresample=resampler=soxr:precision=33:osf=s32` for archival-quality conversion on the non-integer ratio.
+
+### Where in the Pipeline
+
+```mermaid
+flowchart LR
+    flac[(".flac<br/>78125 Hz<br/>master")] --> align
+    tbcjson[(".tbc.json<br/>field timing")] --> align
+    align["align<br/>operates at 78125 Hz<br/>(unchanged)"] --> aligned[("_aligned.wav<br/>78125 Hz")]
+    aligned --> mux
+    ffv1[("_ffv1.mkv<br/>video only")] --> mux
+    mux["final-mux<br/>aresample=soxr<br/>(78125 → 96000)"] --> final[("_final.mkv<br/>96 kHz FLAC<br/>(configurable)")]
+```
+
+Resampling happens **only** at final-mux. Every earlier stage uses 78125 Hz natively. The `.flac` master is never modified.
+
+### Why Not Resample Earlier
+
+- The align tool maps audio samples to RF sample positions in `.tbc.json` (which are in 40 MHz units). Its math is built around the 78125 Hz source rate.
+- Resampling before align would either break the math (wrong samples-per-field count) or require two resamples in series (extra quality loss).
+- Keeping align at native rate and resampling once at final-mux preserves the cleanest possible sync calculation and the highest possible audio fidelity.
+
+### Configuration
+
+Two defaults live in `config.json` under `performance_settings`:
+
+| Setting | Default | Options |
+|---------|---------|---------|
+| `default_audio_resample_rate` | `"96000"` | `"none"`, `"48000"`, `"96000"`, `"192000"` |
+| `default_audio_format` | `"flac"` | `"flac"`, `"wav"` |
+
+**Default rationale:**
+- **96000 Hz** is the closest common standard above 78125 (next-most-common would be 48000 Hz, which is below the source rate). Resampling up preserves all source bandwidth.
+- **FLAC** is lossless, compressed, and has no file-size limit. The classic WAV format is capped at 4 GB — too small for an 8-hour LP capture at 24/96 stereo. DaVinci Resolve 16+ (released 2019) supports FLAC natively.
+
+Set `"none"` if you actively want the `_final.mkv` to keep the native 78125 Hz audio.
+
+### Per-Project Overrides
+
+Defaults can be overridden per-project via the audio flags in [[Project Flags|Project-Flags]]:
+
+| Flag | Value | Effect |
+|------|-------|--------|
+| `resample_target` | `"none"` / `"48000"` / `"96000"` / `"192000"` | Per-project resample rate |
+| `audio_format` | `"flac"` / `"wav"` | Per-project codec |
+
+Legacy boolean flags `resample_48k` (= `"48000"`) and `output_wav` (= `"wav"`) are still respected for backward compatibility.
+
+### Upgrading an Existing Capture to a Standard Rate
+
+If you have an old capture whose `_final.mkv` still has 78125 Hz audio and you want to upgrade it without redoing the slow decode/export:
+
+1. Confirm `default_audio_resample_rate` in `config.json` is set how you want (e.g. `"96000"`)
+2. Delete the existing `_aligned.wav` and `_final.mkv`
+3. Re-run **Align** for the project (`1A` in the Workflow Control Centre)
+4. Re-run **Final mux** for the project (`1F`)
+
+The original `.flac`, `.lds`, `.tbc`, and `_ffv1.mkv` are reused — only the cheap end of the pipeline runs. The new `_final.mkv` will have audio at the configured rate.
 
 ## Best Practices
 

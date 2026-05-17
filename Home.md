@@ -20,10 +20,12 @@ The DDD Capture Toolkit is a complete VHS archival workflow system that combines
 | Page | Description |
 |------|-------------|
 | [[Getting Started]] | Installation and first-time setup |
+| [[Pipeline Overview]] | End-to-end view of the capture-to-final-mux process |
 | [[Workflow Control Centre]] | Using the main workflow interface |
 | [[Project Flags]] | Per-project decode and export options |
 | [[Segment Mode]] | Testing with partial decodes |
 | [[Audio Synchronisation]] | How audio sync works |
+| [[VHS Timecode Calibration]] | V2 timecode system for precise A/V sync |
 | [[Troubleshooting]] | Common issues and solutions |
 
 ## The Problem This Solves

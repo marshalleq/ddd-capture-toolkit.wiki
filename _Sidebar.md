@@ -5,6 +5,7 @@
 ### Getting Started
 
 * [[Getting Started]]
+* [[Pipeline Overview]]
 * [[Workflow Control Centre]]
 
 ### Features
@@ -12,6 +13,7 @@
 * [[Project Flags]]
 * [[Segment Mode]]
 * [[Audio Synchronisation]]
+* [[VHS Timecode Calibration]]
 
 ### Reference
 
