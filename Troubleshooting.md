@@ -128,6 +128,31 @@ If using [[Segment Mode]], ensure you're using the latest version. The ETA shoul
 2. Ensure segment configuration is correct
 3. Restart the job
 
+### Step fails immediately with "Output file already exists"
+
+If a previous run of a step (decode, export, align, final-mux) crashed, was killed, or otherwise terminated abnormally, it may have left a partial or zero-byte output file on disk. The next attempt to run that step refuses to proceed because the output path already exists.
+
+**Symptoms:**
+- Job fails almost instantly
+- Error message in the log: `Output file already exists: <path>`
+- The file in question is often 0 bytes (or much smaller than expected)
+
+**Why this happens:**
+Each pipeline step checks for an existing output file before running. The check doesn't distinguish between "a real previous successful run" and "a broken leftover from a failed run", so any file in the way blocks the new run.
+
+**Workaround:**
+1. Identify the offending file from the error message in `workflow_debug.log` or the job's error output
+2. Delete it manually:
+   ```bash
+   ls -la /path/to/ProjectName_final.mkv       # confirm it's the suspect (often 0 bytes)
+   rm /path/to/ProjectName_final.mkv
+   ```
+3. Re-run the step
+
+This affects decode (`<name>.tbc`), export (`<name>_ffv1.mkv`), align (`<name>_aligned.wav`), and final-mux (`<name>_final.mkv`) equally — any of them can leave a ghost file behind.
+
+**Future:** a prompt-to-overwrite UX is on the roadmap but not yet implemented (the Rich live display in the Workflow Control Centre makes it non-trivial). Until then, the manual delete workaround is the workflow.
+
 ### "Job was interrupted" error
 
 The toolkit detected a job that was running but has no active process.
