@@ -14,6 +14,7 @@
 * [[Segment Mode]]
 * [[Audio Synchronisation]]
 * [[VHS Timecode Calibration]]
+* [[Compress Validation]]
 
 ### Reference
 
@@ -25,12 +26,15 @@
 
 **Workflow Commands:**
 * `1D` - Decode project 1
+* `1M` - Compress project 1
 * `1E` - Export project 1
 * `1A` - Align audio
 * `1F` - Final mux
 * `1X` - Project settings
+* `1mv` - Validate compressed master (Tier 3)
 
 **Key Features:**
 * PAL/NTSC auto-detect
 * Reverse field order (automatic)
 * Segment testing mode
+* Three-tier compress validation
