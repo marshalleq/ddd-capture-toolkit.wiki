@@ -15,6 +15,7 @@
 * [[Audio Synchronisation]]
 * [[VHS Timecode Calibration]]
 * [[Compress Validation]]
+* [[Checksums and Verification]]
 
 ### Reference
 
@@ -32,9 +33,12 @@
 * `1F` - Final mux
 * `1X` - Project settings
 * `1mv` - Validate compressed master (Tier 3)
+* `hash 1` - Hash files lacking a recorded hash
+* `verify 1` - Re-hash and compare to log
 
 **Key Features:**
 * PAL/NTSC auto-detect
 * Reverse field order (automatic)
 * Segment testing mode
 * Three-tier compress validation
+* Automatic checksums + per-project validation log
