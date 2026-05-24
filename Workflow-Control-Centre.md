@@ -126,53 +126,17 @@ Step letters: **D**ecode, co**M**press, **E**xport, **A**lign, **F**inal, fla**X
 
 Pressing `X` (or typing `1X`, `2X`, etc.) opens a per-project settings dialog with five pages, navigated with arrow keys. Settings are saved automatically per-project to `config/project_flags.json`.
 
-### Page 1 — Decode flags
+| Page | Title | Purpose |
+|---|---|---|
+| 1 | Decode flags | `vhs-decode` options — `no_resample`, `recheck_phase`, `ire0_adjust` (the three on-by-default), `skip_chroma`, `non_linear_deemphasis`, `sub_deemphasis`, `high_boost`, `sharpness`, `nodd`. |
+| 2 | Export flags | `tbc-video-export` options — `luma_only`, `letterbox`, `field_order_bff` (fast metadata-only reverse), `fix_reverse` (slow byte-level reverse), `bw`, `no_dropout_correct`, `chroma_decoder`, `chroma_gain`. |
+| 3 | Audio flags | Final-mux audio overrides — `resample_target` (none / 48000 / 96000 / 192000), `audio_format` (flac / wav), plus legacy `resample_48k` / `output_wav` booleans. |
+| 4 | Compress flags | `flac_integrity_check` — on by default; gates the auto-queued post-compress Tier 2 `compress-validate` job. |
+| 5 | Segment configuration | Partial decode/export for testing — see [[Segment Mode]]. |
 
-`vhs-decode` options:
+**`vhs-decode` does not have a `--reverse` flag** — field-order reversal happens at export time only (via `field_order_bff` for fast metadata-only or `fix_reverse` for slow byte-level rewrite). The toolkit transparently handles the `ld-dropout-correct --reverse` + `tbc-video-export --reverse --no-dropout-correct` sequencing the slow path requires.
 
-| Flag | Effect |
-|---|---|
-| Skip chroma | B&W decode only — skips chroma decoding. |
-| High boost | Apply high-frequency boost filter. |
-| No dropout detect | Disable dropout detection. |
-
-(Plus a few less-common options — see the dialog for the live list.)
-
-### Page 2 — Export flags
-
-`tbc-video-export` options:
-
-| Flag | Effect |
-|---|---|
-| Luma only | Output B&W video only. |
-| Letterbox | Add letterboxing to the output. |
-| **Reverse field order** | Reverses field order; the toolkit automatically handles the `ld-dropout-correct --reverse` + `tbc-video-export --reverse --no-dropout-correct` sequencing. |
-| Force B&W | Force black-and-white output. |
-| No dropout correction | Disable dropout correction during export. |
-| Odd field first | TFF output mode. |
-
-### Page 3 — Audio flags
-
-Final-mux audio options (resample rate, codec, etc.). Defaults are project-aware; see [[Audio Synchronisation]] for the resample-rate guidance.
-
-### Page 4 — Compress flags
-
-`lds-compress` validation options. The notable one:
-
-| Flag | Effect |
-|---|---|
-| FLAC integrity check | If enabled (default), a `compress-validate` job is auto-queued after every successful compress to run the Tier 2 FLAC integrity test (~10–20 min on a long capture, with its own progress bar in the matrix's Compress cell). Disabling skips Tier 2 — only Tier 1 structural check runs. See [[Compress Validation]]. |
-
-### Page 5 — Segment Configuration
-
-Configure partial decode/export for testing. See [[Segment Mode]].
-
-| Preset | Effect |
-|---|---|
-| First 30 seconds | Quick decode test. |
-| First 1 / 2 / 5 minutes | Progressively longer tests. |
-| Custom | Enter your own start time and duration. |
-| Clear | Remove segment configuration (decode/export the full capture). |
+See **[[Project Flags]]** for the full per-flag detail (every flag, what it does, when to use it, defaults, and how the `field_order_bff` vs `fix_reverse` choice works).
 
 ## Automatic features
 

@@ -1,125 +1,143 @@
 # Project Flags
 
-Project flags allow you to configure decode and export options on a per-project basis. This is useful when different tapes require different processing - for example, a black & white home movie needs different settings than a colour recording.
+Per-project flags let you change decode, export, audio, and compress options on a per-tape basis. Useful when different tapes need different processing — a black-and-white home movie wants different settings than a colour recording, a tape with an out-of-spec field order needs handling, and so on.
 
-## Accessing Project Flags
+## Accessing project flags
 
 In the [[Workflow Control Centre]], type the project number followed by `X`:
 
 ```
-1X    # Open flags for project 1
-3X    # Open flags for project 3
+1X    # open flags dialog for project 1
+3X    # open flags dialog for project 3
 ```
 
-This opens a multi-page dialog where you can enable/disable flags.
+The dialog has five pages, navigated with arrow keys:
 
-## Flag Indicator
+| Page | Title | Purpose |
+|---|---|---|
+| 1 | Decode flags | `vhs-decode` options |
+| 2 | Export flags | `tbc-video-export` options |
+| 3 | Audio flags | Final-mux audio resample / format overrides |
+| 4 | Compress flags | Post-compress validation toggles |
+| 5 | Segment configuration | Partial decode/export for testing (see [[Segment Mode]]) |
 
-Projects with custom flags show `[X]` in the Flags column of the project matrix:
+## Flag indicator
+
+Projects with any custom flags show `[X]` in the matrix's **Flags** column:
 
 ```
-│ 3  │ HomeMovies      │   OK    │   OK   │  OK    │ READY │   -   │  [X]  │
+│ 3  │ HomeMovies   │  ✓ VAL  │  ✓ VAL  │  ✓ VAL  │  ✓ VAL  │ READY  │   —   │ [X] │
 ```
 
-## Decode Flags
+## Page 1 — Decode flags
 
-These flags control the `vhs-decode` step:
+`vhs-decode` options. The first three are **on by default for all projects** — you don't need to enable them manually, but you *can* disable them per-project if needed.
 
-| Flag | CLI Flag | Description | When to Use |
-|------|----------|-------------|-------------|
-| **Reverse field order** | `--reverse` | Reverse field order during decode | Video has wrong field order (see below) |
-| **Skip chroma** | `--skip_chroma` | Skip chroma decoding | B&W source material - faster decode |
-| **No resample** | `--no_resample` | Disable resampling | Already enabled by default |
-| **Recheck phase** | `--recheck_phase` | Recheck phase every frame | Already enabled by default |
-| **IRE0 adjust** | `--ire0_adjust` | Adjust black level to IRE 0 | Already enabled by default |
-| **High boost** | `--high_boost` | High frequency boost filter | Poor quality source with soft video |
-| **No dropout detect** | `--nodd` | Disable dropout detection | Sources with unusual characteristics |
+| Flag (config key) | CLI passthrough | Default | Effect |
+|---|---|---|---|
+| `no_resample` | `--no_resample` | **on** | Disable internal resampling. |
+| `recheck_phase` | `--recheck_phase` | **on** | Re-check colour-burst phase on every frame. |
+| `ire0_adjust` | `--ire0_adjust` | **on** | Adjust black level to IRE 0. |
+| `skip_chroma` | `--skip_chroma` | off | Skip chroma decoding entirely. Faster decode for B&W sources. |
+| `non_linear_deemphasis` (NLD) | `--non_linear_deemphasis` | off | Anti-ringing: clip luma overshoots after demodulation. Reduces ringing on sharp edges; can soften luma slightly. |
+| `sub_deemphasis` (SD) | `--sub_deemphasis` | off | Anti-ringing alternative to NLD. Often cleaner chroma side-effects than NLD on consumer 80s sources. Don't enable both. |
+| `high_boost` (float) | `--high_boost N` | off | Luma high-frequency boost multiplier during demod. Off uses the tape-format profile default. `>1` sharpens (more ringing); `<1` softens (less). |
+| `sharpness` (int) | `--sharpness N` | off | Crude post-demod sharpness filter, 0–100. Experiment with low values (10–30) for subtle detail enhancement. |
+| `nodd` | `--nodd` | off | Disable dropout detection. |
 
-### Default Decode Flags
+**Note on field order:** `vhs-decode` does **not** have a `--reverse` flag — field-order correction happens at export time only. See [Field-order reversal](#field-order-reversal) below.
 
-The toolkit applies these flags by default for all projects:
-- `--no_resample`
-- `--recheck_phase`
-- `--ire0_adjust`
+## Page 2 — Export flags
 
-You don't need to enable these manually.
+`tbc-video-export` options. All default to off.
 
-## Export Flags
+| Flag (config key) | CLI passthrough | Effect |
+|---|---|---|
+| `luma_only` | `--luma-only` | Output luma (B&W) video only; skips chroma processing. Use together with `skip_chroma` for B&W sources. |
+| `letterbox` | `--letterbox` | Add letterboxing to the output. |
+| `field_order_bff` | `--field-order bff` | **Fast** field-order reverse — tags the output as BFF so players/NLEs present fields in the correct order. No temp file, works *with* dropout correction. Try this first if you need reverse. |
+| `fix_reverse` | `--reverse` | **Slow** field-order reverse — byte-level swap via an `ld-dropout-correct --reverse` pre-pass. Creates a temp file roughly the size of the source `.tbc`. Use only if a downstream tool ignores BFF metadata. The toolkit transparently handles the required `--no-dropout-correct` sequencing for `tbc-video-export`. |
+| `bw` | `--bw` | Force B&W output even if the source is colour. |
+| `no_dropout_correct` | `--no-dropout-correct` | Disable dropout correction. |
+| `chroma_decoder` (choice) | `--chroma-decoder X` | Override the chroma decoder. Off uses PAL2D for PAL S-Video / NTSC2D for NTSC S-Video. Choices: `PAL2D`, `TRANSFORM2D`, `TRANSFORM3D`, `NTSC1D`, `NTSC2D`, `NTSC3D`, `NTSC3DNOADAPT`. TRANSFORM 2D/3D give cleaner chroma in some cases but can expose mottling in saturated reds. |
+| `chroma_gain` (float) | `--chroma-gain N` | Pre-encoding chroma gain multiplier. Off uses 1.0. Saturation tweaks are usually better in your NLE / colour grader; this is mainly useful for normalising saturation across decoder comparisons. |
 
-These flags control the `tbc-video-export` step:
+## Page 3 — Audio flags
 
-| Flag | CLI Flag | Description | When to Use |
-|------|----------|-------------|-------------|
-| **Luma only** | `--luma-only` | Output B&W video | B&W source material |
-| **Letterbox** | `--letterbox` | Add letterboxing | Widescreen content on 4:3 tape |
-| **Fix field order** | `--reverse` | Fix field order on already-decoded TBC | Already decoded with wrong field order |
-| **Force B&W** | `--bw` | Force B&W output | Force B&W even with colour source |
-| **No dropout correction** | `--no-dropout-correct` | Skip dropout correction | Special cases only |
-| **Odd field first** | `--oftest` | TFF output mode | Specific output requirements |
+Final-mux audio options. These override the system-wide defaults configured in **VHS-Decode menu → Performance Settings**:
 
-## Reverse Field Order
+- Default resample rate: `96000`
+- Default audio format: `flac`
 
-There are two places to apply field order reversal:
+Off (unset) on a per-project flag means "use the system default". Set the per-project flag to override.
 
-### Option 1: At Decode Time (Recommended)
+| Flag (config key) | Value | Effect |
+|---|---|---|
+| `resample_target` | `none` / `48000` / `96000` / `192000` | Per-project override of the resample rate. `none` keeps the Clockgen-Lite native 78125 Hz (most NLEs reject this); `96000` is the closest standard above 78125 and is recommended. |
+| `audio_format` | `flac` / `wav` | Per-project override of the audio codec. `flac` is lossless+compressed (no size limit); `wav` is lossless+uncompressed (classic 4 GB limit, gets hit on long tapes at 24-bit/78125 Hz — see [[Audio Synchronisation]]). |
 
-Enable **"Reverse field order"** in the **Decode Flags** page. This applies `--reverse` during vhs-decode:
+### Legacy boolean overrides
 
-- Efficient - no temporary files needed
-- Processes directly from RF to TBC with correct field order
-- Use this for new decodes when you know field order is wrong
+These two flags exist only for backwards compatibility with old project configs that set them explicitly. Don't enable them on new projects — use `resample_target` and `audio_format` above instead.
 
-### Option 2: At Export Time (For Already-Decoded Files)
+| Flag (config key) | Effect |
+|---|---|
+| `resample_48k` | Legacy: forces 48 kHz resample. Downsamples below the captured 78125 Hz which *loses data*. Honoured only if explicitly set. |
+| `output_wav` | Legacy: forces WAV output. Honoured only if explicitly set. |
 
-Enable **"Fix field order"** in the **Export Flags** page. This fixes already-decoded TBC files:
+## Page 4 — Compress flags
 
-- Creates temporary reversed TBC files using `ld-dropout-correct --reverse`
-- Takes longer and uses more disk space
-- Useful when you've already decoded and discovered the field order is wrong
+`lds-compress` validation toggles. These don't change how the compress itself runs — they control how thoroughly the toolkit checks that the resulting `.ldf` is complete before marking the compress successful.
 
-The export-time fix automatically:
-1. Pre-processes the TBC file with `ld-dropout-correct --reverse`
-2. Creates temporary corrected TBC files (luma and chroma)
-3. Exports using `tbc-video-export --reverse --no-dropout-correct`
-4. Cleans up temporary files after export completes
+| Flag (config key) | Default | Effect |
+|---|---|---|
+| `flac_integrity_check` | **on** | After compress completes, auto-queue a `compress-validate` job that streams the `.ldf` through `ld-ldf-reader` to verify every FLAC frame's CRC decodes cleanly end-to-end (Tier 2). Catches silent partial-compress failures that the always-on structural seek check (Tier 1) can miss. Slow (minutes to tens of minutes depending on capture length) but on by default — losing your source `.lds` to a bad compress is much worse than waiting. |
 
-### How to Determine if You Need Reverse
+See [[Compress Validation]] for the full three-tier model: always-on structural seek check (Tier 1) + toggleable end-to-end FLAC integrity (Tier 2, this flag) + user-initiated `Nmv` full sample-count check (Tier 3).
 
-1. Decode a short segment (use [[Segment Mode]]) without reverse
-2. Open in `ld-analyse`
-3. Look for combing/interlacing artifacts on motion
-4. Toggle "Reverse field order" in ld-analyse's view menu
-5. If toggling makes it look better, you need reverse
+## Page 5 — Segment configuration
 
-### When to Use Reverse Field Order
+Configure partial decode/export for testing. See [[Segment Mode]] for full coverage.
 
-Use reverse when:
-- Video appears to have incorrect interlacing (comb artifacts)
-- Fields appear swapped causing jerky playback
-- A VCR captures with non-standard field order
+| Preset | Effect |
+|---|---|
+| First 30 seconds | Quick decode test. |
+| First 1 / 2 / 5 minutes | Progressively longer tests. |
+| Custom | Enter start time and duration. |
+| Clear | Remove segment configuration (process the full capture). |
 
-## B&W Source Workflow
+## Field-order reversal
 
-For black & white source material, enable:
+`vhs-decode` does **not** support `--reverse` — reversal must happen at export time. The toolkit offers two ways to do it, on the Export flags page:
 
-1. **Decode flag**: Skip chroma - Speeds up decode by skipping colour processing
-2. **Export flag**: Luma only - Outputs B&W video without colour processing
+### Option A — `field_order_bff` (fast, metadata only)
 
-This significantly reduces processing time for B&W content.
+Tags the output container as BFF (bottom-field-first). Players and NLEs that honour the metadata then present fields in the right order. No temp file, runs alongside dropout correction, no extra disk space needed. **Try this first.**
 
-## Compress Flags
+### Option B — `fix_reverse` (slow, byte-level)
 
-These flags control validation behaviour for the `lds-compress` step (`.lds` → `.ldf` master). They don't change how the compress itself runs — they control how thoroughly the toolkit checks that the resulting `.ldf` is actually complete before marking the job successful.
+Rewrites the data via an `ld-dropout-correct --reverse` pre-pass into a temp `.tbc` (roughly the size of the source). Used by `tbc-video-export --reverse`, which in turn requires `--no-dropout-correct`; the toolkit handles that sequencing automatically. Use only if a downstream tool ignores BFF metadata and you genuinely need the bytes in the other order.
 
-| Flag | Description | When to Use |
-|------|-------------|-------------|
-| **FLAC integrity check after compress** | Stream the `.ldf` through `ld-ldf-reader` post-compress to verify every FLAC frame's CRC decodes cleanly end-to-end. | **On by default** — disable only if you want faster turnaround and are comfortable with the always-on structural seek check alone. |
+### How to tell if you need reverse
 
-See [[Compress Validation]] for the full three-tier validation model: the always-on structural seek check (Tier 1), this toggleable end-to-end FLAC integrity test (Tier 2), and the user-initiated `1mv` full sample-count check (Tier 3).
+1. Decode a short segment (use [[Segment Mode]]) without any reverse flag.
+2. Open the resulting `.tbc` in `ld-analyse`.
+3. Look for combing / interlacing artifacts on motion.
+4. Toggle `View → Reverse field order` in `ld-analyse`.
+5. If toggling makes it look better, you need reverse — try `field_order_bff` on the export step first; fall back to `fix_reverse` only if a downstream tool can't honour the metadata.
 
-## Flag Configuration Storage
+## B&W source workflow
 
-Flags are stored in `config/project_flags.json`:
+For black-and-white source material:
+
+1. **Decode**: enable `skip_chroma` — skips chroma decoding, faster decode.
+2. **Export**: enable `luma_only` — outputs B&W only, no chroma processing.
+
+Enabling `bw` on export alone (without the decode flag) also produces B&W output but wastes time doing chroma decoding that the export then discards.
+
+## Flag configuration storage
+
+Flags are stored in `config/project_flags.json`. Example:
 
 ```json
 {
@@ -135,19 +153,32 @@ Flags are stored in `config/project_flags.json`:
     },
     "WeddingTape": {
       "export": {
-        "reverse": true
+        "field_order_bff": true
+      }
+    },
+    "Pokeno Church Burning": {
+      "compress": {
+        "flac_integrity_check": false
       }
     }
   }
 }
 ```
 
-You can edit this file directly if needed, but using the UI is recommended.
+You can edit this file directly if needed — the keys are the config-key column in the tables above — but the dialog is the recommended way.
 
 ## Tips
 
-1. **Test first** - Use [[Segment Mode]] to test your flag settings on a short segment
-2. **B&W projects** - Enable both "Skip chroma" (decode) and "Luma only" (export)
-3. **Field order issues** - Try "Reverse field order" if video looks wrong
-4. **Check the indicator** - The `[X]` column shows which projects have custom flags
-5. **Flags persist** - Settings are saved and survive restarts
+1. **Test first** — use [[Segment Mode]] to test new flag combinations on a 30-second to 2-minute segment before committing to a multi-hour run.
+2. **B&W tapes** — enable both `skip_chroma` (decode) **and** `luma_only` (export). Enabling only one does extra work.
+3. **Field order** — try `field_order_bff` before `fix_reverse`; the metadata-only path is much faster and uses no extra disk.
+4. **`[X]` indicator** — the matrix's Flags column tells you which projects have anything customised.
+5. **Defaults are sensible** — the three on-by-default decode flags (`no_resample`, `recheck_phase`, `ire0_adjust`) and the on-by-default `flac_integrity_check` exist because they're nearly always the right answer. Disable only if you have a concrete reason.
+6. **System-wide vs per-project** — audio resample rate and format have system-wide defaults in **VHS-Decode menu → Performance Settings**; the per-project audio flags override per-project only.
+
+## Related pages
+
+- [[Workflow Control Centre]] — where the `X` dialog lives
+- [[Segment Mode]] — page 5 of the dialog in detail
+- [[Audio Synchronisation]] — context for the audio-flags resample/format choices
+- [[Compress Validation]] — what the compress `flac_integrity_check` flag actually gates
