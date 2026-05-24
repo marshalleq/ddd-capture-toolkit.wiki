@@ -17,6 +17,11 @@
 * [[Compress Validation]]
 * [[Checksums and Verification]]
 
+### Internals
+
+* [[Prioritisation and Queuing]]
+* [[Progress Reporting]]
+
 ### Reference
 
 * [[Troubleshooting]]
