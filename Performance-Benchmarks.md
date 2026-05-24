@@ -118,7 +118,25 @@ Worth being explicit about gaps so the rationale is honest:
 
 - **No SSD parallel-decode benchmark** was run with the original suite — the HDD "4 @ 4.0 FPS" was the only parallel measurement. The SSD rule of "8 light jobs" was extrapolated, not measured. The CPU work has since shown that even on SSD the cap-by-CPU-cores constraint binds before the disk one does, so the 8-light rule is effectively unreachable on a 16-core CPU.
 - **No cross-CCD vs single-CCD comparison** was run as a controlled experiment. The conclusion that pinning helps is inferred from kernel migration behaviour and reasoned-about hardware properties; the magnitude of the win is currently anecdotal ("per-decode fps drops noticeably with multiple concurrent decodes when unpinned").
-- **No before/after pinning benchmark** has been published. This would be a great follow-up: run 2-4 concurrent decodes unpinned, then again pinned, and record per-decode FPS over the run. If anyone with this hardware wants to do it and post results, it'd close the loop.
+- **No before/after pinning benchmark** has been published.
+
+## Planned: before/after pinning benchmark
+
+A controlled measurement of the CPU-affinity work is the next benchmark to run. The shape of the test:
+
+1. Disable pinning temporarily (e.g. force `affinity_allocator = None` in `JobQueueManager.__init__`, or comment out the `preexec_fn` argument in `_execute_vhs_decode_job`).
+2. Queue 2 concurrent decodes of a known capture. Record per-decode FPS over the steady-state portion of the run.
+3. Repeat with 3 concurrent decodes, then 4.
+4. Re-enable pinning. Repeat each of the 2 / 3 / 4 concurrent runs.
+5. Compare per-decode FPS and total throughput, unpinned vs pinned.
+
+What we expect to see, based on the cross-CCD reasoning:
+
+- **2 concurrent**: clear win for pinning (each decode gets a dedicated L3 cache; unpinned, both decodes can have threads on both CCDs).
+- **3 concurrent**: smaller but still measurable win (two decodes still get dedicated L3s, the third shares with one).
+- **4 concurrent**: smallest win or no win (cores are exhausted either way; pinning prevents *cross-CCD* migration but L3 is shared 2-and-2 between the four decodes regardless).
+
+If anyone with comparable hardware (Zen 4 / Zen 5 with two CCDs, or Intel Hybrid with P+E clusters) wants to run this and post results, it would close the loop on the rationale below. The results would go in this section.
 
 ## Storage rules now in code
 
