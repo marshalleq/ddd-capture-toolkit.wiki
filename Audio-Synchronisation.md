@@ -18,6 +18,38 @@ RF and audio use independent clocks. Over a 2-hour tape, even tiny clock differe
 
 Your VCR doesn't play at exactly 25fps (PAL) or 29.97fps (NTSC). It might be 25.0001fps, causing audio to slowly drift throughout playback.
 
+## Background: what people tried before this toolkit
+
+Before the synchronised-capture system documented below existed, DdD users worked around the missing audio in three ways, all of which had real problems:
+
+### Capture the tape twice
+
+Run the DdD once for video RF, then again while recording audio separately.
+
+- No two tape passes are identical — different tracking, different dropouts, different speed variations.
+- You still have to manually align the audio.
+- No reliable `.tbc.json` timing data that corresponds to the audio pass.
+- Doubles capture time and tape wear.
+
+### Audio to a separate device
+
+Capture audio to a different recorder (e.g. a Mac via the player's audio outputs) while the DdD captures RF simultaneously.
+
+- Still no clock synchronisation between devices, so drift accumulates over the tape.
+- Still need to manually figure out the start offset.
+- Different sample rates and timing references; manual extraction and alignment workflow.
+
+### Two Domesday Duplicators
+
+Use one DdD for video RF, another configured for audio RF capture.
+
+- Expensive — two DdDs.
+- The original DomesdayDuplicator software was GUI-only with no way to start both captures programmatically at exactly the same moment.
+- You still need to synchronise the clocks between the two units.
+- Audio still needs alignment and drift compensation.
+
+**The underlying blocker** all three of these ran into was that the DomesdayDuplicator software had no command-line interface. Without programmatic capture control, true automation wasn't possible, and "two captures at the same moment" was always going to have an uncontrolled offset. The first step of this toolkit's solution was to add command-line flags to the DomesdayDuplicator software itself — see [Foundation: command-line control](#foundation-command-line-control-for-domesdayduplicator) below.
+
 ## The Solution
 
 The toolkit uses a three-part solution:
@@ -28,6 +60,17 @@ flowchart LR
     B --> C["VhsDecodeAutoAudioAlign<br/>(corrects VCR speed wobble)"]
     C --> D["Perfectly Synced Audio<br/>(in _final.mkv)"]
 ```
+
+### Foundation: command-line control for DomesdayDuplicator
+
+Before any of the three sync parts can do their job, both captures need to start on the same trigger. The original DomesdayDuplicator software was GUI-only — there was no way to start a capture programmatically, which made true synchronisation impossible. As part of this project, command-line flags were added to the DomesdayDuplicator software:
+
+```bash
+DomesdayDuplicator --start-capture --headless   # start capture, no GUI
+DomesdayDuplicator --stop-capture               # stop capture programmatically
+```
+
+The capture script (`ddd_clockgen_sync.py`) uses these flags to start the RF capture and the audio capture together with precise timing. This is the foundation that makes everything else on this page possible.
 
 ### Part 1: Clockgen Lite
 
