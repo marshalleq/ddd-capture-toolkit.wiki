@@ -149,7 +149,7 @@ Each pipeline step checks for an existing output file before running. The check 
    ```
 3. Re-run the step
 
-This affects decode (`<name>.tbc`), export (`<name>_ffv1.mkv`), align (`<name>_aligned.wav`), and final-mux (`<name>_final.mkv`) equally — any of them can leave a ghost file behind.
+This affects decode (`<name>.tbc`), export (`<name>_ffv1.mkv`), align (`<name>_aligned.flac`), and final-mux (`<name>_final.mkv`) equally — any of them can leave a ghost file behind.
 
 **Future:** a prompt-to-overwrite UX is on the roadmap but not yet implemented (the Rich live display in the Workflow Control Centre makes it non-trivial). Until then, the manual delete workaround is the workflow.
 

@@ -133,7 +133,9 @@ In the [[Workflow Control Centre]], after decode is complete:
 1. The alignment tool reads the `.tbc.json` for timing data
 2. It reads your captured `.flac` audio
 3. It stretches/compresses audio to match video timing
-4. Outputs `_aligned.wav` file
+4. Outputs `_aligned.flac` file
+
+> **Why FLAC, not WAV?** The aligned output was originally `.wav`, which is fine for short tapes but caps at ~4 GB. At 24-bit / 78125 Hz (the Clockgen-Lite native rate) that's reached on tapes longer than ~2.5 hours, and the alignment would silently truncate. FLAC has no such limit, is read natively by `final-mux` and by Resolve (and similar NLEs) at the resampled output rate, and is lossless so nothing is given up. The toolkit still detects existing `_aligned.wav` files from older runs for backward compatibility, but every new alignment produces `_aligned.flac`.
 
 ### Final Muxing
 
@@ -145,7 +147,7 @@ After both export and alignment are complete:
 
 This combines:
 - `ProjectName_ffv1.mkv` - Video from export
-- `ProjectName_aligned.wav` - Synchronised audio
+- `ProjectName_aligned.flac` - Synchronised audio
 
 Into:
 - `ProjectName_final.mkv` - Final output with synced audio
@@ -194,7 +196,7 @@ DECODE
 └── ProjectName.tbc.json # TBC metadata with field timing ← Required for alignment
 
 ALIGN
-└── ProjectName_aligned.wav  # Synchronised audio output
+└── ProjectName_aligned.flac  # Synchronised audio output
 ```
 
 ### The `.tbc.json` File
@@ -228,7 +230,7 @@ The audio is captured at **78125 Hz** — the native rate of the clockgen-Lite A
 flowchart LR
     flac[(".flac<br/>78125 Hz<br/>master")] --> align
     tbcjson[(".tbc.json<br/>field timing")] --> align
-    align["align<br/>operates at 78125 Hz<br/>(unchanged)"] --> aligned[("_aligned.wav<br/>78125 Hz")]
+    align["align<br/>operates at 78125 Hz<br/>(unchanged)"] --> aligned[("_aligned.flac<br/>78125 Hz")]
     aligned --> mux
     ffv1[("_ffv1.mkv<br/>video only")] --> mux
     mux["final-mux<br/>aresample=soxr<br/>(78125 → 96000)"] --> final[("_final.mkv<br/>96 kHz FLAC<br/>(configurable)")]
@@ -273,7 +275,7 @@ Legacy boolean flags `resample_48k` (= `"48000"`) and `output_wav` (= `"wav"`) a
 If you have an old capture whose `_final.mkv` still has 78125 Hz audio and you want to upgrade it without redoing the slow decode/export:
 
 1. Confirm `default_audio_resample_rate` in `config.json` is set how you want (e.g. `"96000"`)
-2. Delete the existing `_aligned.wav` and `_final.mkv`
+2. Delete the existing `_aligned.flac` and `_final.mkv`
 3. Re-run **Align** for the project (`1A` in the Workflow Control Centre)
 4. Re-run **Final mux** for the project (`1F`)
 

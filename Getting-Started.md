@@ -141,7 +141,7 @@ The toolkit uses a consistent naming convention. A project named `MyTape` will p
 | Decode | `MyTape.tbc.json` | TBC metadata (different from capture .json) |
 | Compress | `MyTape.tbc.lz4` | Compressed TBC |
 | Export | `MyTape_ffv1.mkv` | Lossless FFV1 video |
-| Align | `MyTape_aligned.wav` | Synchronised audio |
+| Align | `MyTape_aligned.flac` | Synchronised audio |
 | Final | `MyTape_final.mkv` | Final muxed output |
 
 ## Video Standard Detection

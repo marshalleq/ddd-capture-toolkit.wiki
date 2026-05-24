@@ -164,7 +164,7 @@ Options:
 4. Analyse calibration (compares video with RAW audio)
 ```
 
-**Why RAW audio?** The calibration analysis uses `calibration.flac` (raw audio) rather than `calibration_aligned.wav`. This is because `VhsDecodeAutoAudioAlign` applies TBC timing corrections that assume audio is already roughly aligned - which it isn't during calibration. Using aligned audio would corrupt the offset measurement.
+**Why RAW audio?** The calibration analysis uses `calibration.flac` (raw audio) rather than `calibration_aligned.flac`. This is because `VhsDecodeAutoAudioAlign` applies TBC timing corrections that assume audio is already roughly aligned - which it isn't during calibration. Using aligned audio would corrupt the offset measurement.
 
 ### Multi-Point Offset Calculation
 
@@ -352,7 +352,7 @@ This corrects for rotation, scaling, and skew from VHS playback or capture.
 | `calibration.tbc.json` | TBC metadata |
 | `calibration_ffv1.mkv` | Exported video (used for analysis) |
 
-**Note:** `calibration_aligned.wav` and `calibration_final.mkv` are NOT used for calibration analysis - they have TBC timing corrections applied that would corrupt the offset measurement.
+**Note:** `calibration_aligned.flac` and `calibration_final.mkv` are NOT used for calibration analysis - they have TBC timing corrections applied that would corrupt the offset measurement.
 
 ### Frequency Ranges and Guard Bands
 

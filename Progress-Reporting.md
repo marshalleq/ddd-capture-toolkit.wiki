@@ -361,7 +361,7 @@ job.progress = 100.0  # Output verified
 #### Dependencies
 
 - **Required:** `{basename}_ffv1.mkv` - exported video from tbc-export
-- **Optional:** `{basename}_aligned.wav` - aligned audio (if audio exists)
+- **Optional:** `{basename}_aligned.flac` - aligned audio (if audio exists)
 
 ---
 
@@ -544,11 +544,11 @@ DECODE requires {name}.json for frame count, produces:
         ▼                         ▼
 EXPORT requires {name}.tbc.json   ALIGN requires {name}.flac + {name}.tbc.json
 produces:                         produces:
-└── {name}_ffv1.mkv               └── {name}_aligned.wav
+└── {name}_ffv1.mkv               └── {name}_aligned.flac
         │                                 │
         └────────────┬────────────────────┘
                      ▼
-FINAL requires {name}_ffv1.mkv + optionally {name}_aligned.wav
+FINAL requires {name}_ffv1.mkv + optionally {name}_aligned.flac
 produces:
 └── {name}_final.mkv
 ```

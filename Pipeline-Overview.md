@@ -34,7 +34,7 @@ flowchart TD
     subgraph align ["4. Align"]
         ALIGN["VhsDecodeAutoAudioAlign<br/>via Mono · operates at 78125 Hz<br/>corrects VCR speed wobble against field timing"]
     end
-    ALIGN --> ALIGNED[("_aligned.wav<br/>78125 Hz<br/>alignment-corrected")]
+    ALIGN --> ALIGNED[("_aligned.flac<br/>78125 Hz<br/>alignment-corrected")]
 
     FFV1 --> MUX
     ALIGNED --> MUX
@@ -51,7 +51,7 @@ flowchart TD
 | **Capture** | `<name>.lds`, `<name>.flac`, `<name>.json` | RF: 40 MHz 10-bit · Audio: 78125 Hz 24-bit |
 | **Decode** | `<name>.tbc`, `<name>.tbc.chroma`, `<name>.tbc.json` | Per-field timing data |
 | **Export** | `<name>_ffv1.mkv` | FFV1 lossless video; no audio |
-| **Align** | `<name>_aligned.wav` | 78125 Hz · alignment-corrected against TBC field timing |
+| **Align** | `<name>_aligned.flac` | 78125 Hz · alignment-corrected against TBC field timing |
 | **Final mux** | `<name>_final.mkv` | Video copied · audio resampled (default 96 kHz FLAC) |
 
 ## Where Sample-Rate Conversion Happens
