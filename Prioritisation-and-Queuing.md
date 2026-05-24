@@ -194,9 +194,22 @@ Storage rules (`SCHEDULING_RULES`) and the cores-per-decode constant (`_CORES_PE
 
 ---
 
+## Basis for these limits
+
+The numbers in this page aren't guesses — they came out of a methodical pass through every workflow step on HDD, SATA SSD and NVMe storage, plus the cross-CCD cache observation that drove the cap-at-4 rule. The key findings:
+
+- **HDD parallel-decode sweet spot:** 4 concurrent decodes @ ~4.0 FPS each = ~16 FPS total throughput (vs ~9.5 FPS for one). Beyond 4, head-seek contention dominates. → `SCHEDULING_RULES["hdd"]["normal"]["light"] = 4`.
+- **Decode is algorithm-bound** (consistent ~9.5 FPS across storage types, ~7% CPU per job in `ps` but actually ~3.25 cores' worth across multiprocessing workers).
+- **Export becomes CPU-bound on NVMe** (77% CPU, 9% disk util) where it was I/O-bound on SATA/HDD.
+- **Final mux saturates SATA/HDD** (89–94% disk util) but is comfortable on NVMe.
+- **CPU cap = `floor(cores / 4)`** comes from the observation that each `vhs-decode` consumes ~4 physical cores (3 workers + 1 main) and concurrent decodes lose meaningful per-job fps to L3 cache contention if they're not pinned to disjoint cache groups.
+
+Full methodology, per-step measurements per storage type, and the gaps in the original analysis (no controlled before/after pinning benchmark) are in [[Performance Benchmarks]].
+
 ## Related pages
 
 - [[Workflow Control Centre]] — how to queue jobs and read the matrix
 - [[Pipeline Overview]] — what each step actually does
 - [[Compress Validation]] — Tier 1/2/3 verification, which interacts with the queue via `compress-validate` jobs
 - [[Checksums and Verification]] — how the auto-checksum hooks into the queue
+- [[Performance Benchmarks]] — the measurements behind every limit on this page

@@ -21,6 +21,7 @@
 
 * [[Prioritisation and Queuing]]
 * [[Progress Reporting]]
+* [[Performance Benchmarks]]
 
 ### Reference
 
