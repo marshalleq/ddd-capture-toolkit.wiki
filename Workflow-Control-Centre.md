@@ -21,17 +21,19 @@ python3 workflow_control_centre.py
 The matrix shows every discovered project as a row and every workflow step as a column:
 
 ```
-┌────┬──────────────────┬─────────┬──────────┬──────────┬────────┬────────┬───────┬───────┐
-│ #  │ Project          │ Capture │ Decode   │ Compress │ Export │ Align  │ Final │ Flags │
-├────┼──────────────────┼─────────┼──────────┼──────────┼────────┼────────┼───────┼───────┤
-│ 1  │ MovieNight1985   │ ✓ VAL   │ READY    │     —    │   —    │   —    │   —   │       │
-│ 2  │ WeddingTape      │ ✓ VAL   │ 45.2% ⏵  │     —    │   —    │   —    │   —   │       │
-│ 3  │ HomeMovies       │ ✓ VAL   │ ✓ VAL    │ ✓ VAL    │ ✓ VAL  │ READY  │   —   │ [X]   │
-│ 4  │ Softball         │ ✓ VAL   │ ✓ COMP   │ VERIFY⏵  │   —    │   —    │   —   │       │
-│ 5  │ OldTape          │ ✓ VAL   │ ✓ VAL    │ ✓ VAL    │ ✓ VAL  │ ✓ VAL  │ ✓ VAL │       │
-│ 6  │ ArchivedClip     │  ARCH   │  ARCH    │   ARCH   │  ARCH  │  ARCH  │  ARCH │       │
-└────┴──────────────────┴─────────┴──────────┴──────────┴────────┴────────┴───────┴───────┘
+┌────┬─────────────────┬─────────┬──────────┬──────────┬────────┬────────┬────────┬───────┐
+│ #  │ Project         │ Capture │ Decode   │ Compress │ Export │ Align  │ Final  │ Flags │
+├────┼─────────────────┼─────────┼──────────┼──────────┼────────┼────────┼────────┼───────┤
+│ 1  │ MovieNight1985  │   VAL   │   READY  │    —     │   —    │   —    │   —    │       │
+│ 2  │ WeddingTape     │   VAL   │  45.2% ⏵ │    —     │   —    │   —    │   —    │       │
+│ 3  │ HomeMovies      │   VAL   │    OK    │   VAL    │  VAL   │ READY  │   —    │ [X]   │
+│ 4  │ Softball        │   VAL   │    OK    │ VERIFY ⏵ │   —    │   —    │   —    │       │
+│ 5  │ OldTape         │   VAL   │    OK    │   VAL    │  VAL   │  VAL   │  VAL   │       │
+│ 6  │ ArchivedClip    │  ARCH   │   ARCH   │   ARCH   │  ARCH  │  ARCH  │  ARCH  │       │
+└────┴─────────────────┴─────────┴──────────┴──────────┴────────┴────────┴────────┴───────┘
 ```
+
+The Decode column tops out at `OK` rather than `VAL` even when decode completes successfully — decode outputs (`.tbc`, `.tbc.json`) are intentionally not hash-tracked because they're regenerable from the `.ldf`. Every other pipeline step *is* hashed, so its cell goes through `OK → HASH → VAL` over the few seconds following completion.
 
 ### Status indicators (every state)
 
@@ -58,69 +60,68 @@ Each cell shows one of the following:
 
 Below the matrix, a panel lists currently-running and queued jobs, numbered `J1`, `J2`, … Each line shows project name, step, status, progress, rate, and ETA.
 
-## Commands
+## Command reference
 
-Commands are typed into the input bar at the bottom and confirmed with Enter. Case-insensitive.
+Commands are typed into the input bar at the bottom and confirmed with Enter. Case-insensitive. This section is the complete reference — every command the WCC accepts is in one of the tables below.
 
-### Step actions (coordinate system)
+### Run pipeline steps
 
-Type a project number followed by a step letter:
-
-| Command | Action |
-|---|---|
-| `1D` | Start **D**ecode for project 1 (uses configured PAL/NTSC default) |
-| `1DP` | Start Decode forcing **PAL** |
-| `1DN` | Start Decode forcing **NTSC** |
-| `2M` | Start Co**m**press for project 2 |
-| `3E` | Start **E**xport for project 3 |
-| `1A` | Start **A**lign for project 1 |
-| `2F` | Start **F**inal mux for project 2 |
-| `1X` | Open the per-project flags dialog (see [Flags dialog](#flags-dialog-x) below) |
-
-Step letters: **D**ecode, co**M**press, **E**xport, **A**lign, **F**inal, fla**X** dialog.
-
-### Validation, hashing, archiving
+Coordinate system: project number + step letter. Step letters: **D**ecode, co**M**press, **E**xport, **A**lign, **F**inal mux, fla**X** dialog.
 
 | Command | Action |
 |---|---|
-| `1mv` | Run a Tier 3 `.ldf` round-trip validation for project 1 (the manual ldf-vs-lds sample-count check). On PASS, writes a `<basename>.ldf.verified` sidecar — the gate for safely deleting the source `.lds`. See [[Compress Validation]]. |
+| `1D` | Start decode for project 1 (uses configured PAL/NTSC default). |
+| `1DP` / `1DN` | Start decode forcing **PAL** or **NTSC**. |
+| `1M` | Start compress for project 1 (`.lds` → `.ldf`). Independent of decode — can run in parallel. |
+| `1E` | Start export for project 1 (`.tbc` → `_ffv1.mkv`). |
+| `1A` | Start audio align for project 1. |
+| `1F` | Start final mux for project 1. |
+| `1X` | Open project 1's flags dialog. See [Flags dialog](#flags-dialog-x) below and [[Project Flags]]. |
+| `auto` | Queue every step that's currently `READY` across all projects. Useful for batch overnight runs. |
+
+### Validation, hashing, archive staging
+
+These operate on a whole project rather than one step.
+
+| Command | Action |
+|---|---|
+| `1mv` | Run a Tier 3 `.ldf` round-trip validation for project 1 — the manual `.ldf`-vs-`.lds` sample-count check. On PASS, writes a `<basename>.ldf.verified` sidecar, which is the gate for safely deleting the source `.lds`. See [[Compress Validation]]. |
 | `hash 1` | Hash any of project 1's tracked files that don't yet have a recorded hash in `<basename>_validation.log`. |
-| `verify 1` | Re-hash project 1's tracked files and compare against the recorded values. Flips `STALE`/`VALIDATED`/`INVALID` accordingly. See [[Checksums and Verification]]. |
-| `stage 1` | Move project 1's intermediate files (`.lds`, `.tbc`, `_chroma.tbc`, `.tbc.json`, decode `.log`, `_ffv1.mkv`, `_aligned.flac`, align watchdog log) into a `<basename>.intermediate/` subfolder. The matrix row flips to `ARCHIVED`. Refuses unless `.ldf.verified` exists. Reversible via `unstage`. |
-| `unstage 1` | Move project 1's intermediate files back to the top level and remove the (now-empty) subfolder. |
+| `verify 1` | Re-hash project 1's tracked files and compare against the recorded values. Flips matrix cells to `VAL`, `STALE`, or `INVALID`. See [[Checksums and Verification]]. |
+| `stage 1` | Move project 1's intermediate files (`.lds`, `.tbc`, `_chroma.tbc`, `.tbc.json`, decode `.log`, `_ffv1.mkv`, `_aligned.flac`, align watchdog log) into a `<basename>.intermediate/` subfolder. Matrix row flips to `ARCH`. **Refuses unless `.ldf.verified` exists.** Reversible via `unstage`. |
+| `unstage 1` | Move project 1's intermediate files back to the top level and remove the (now-empty) `.intermediate/` subfolder. |
 
-### Project / job selection
-
-| Command | Action |
-|---|---|
-| `1` … `9` (just the number) | Select a project. The status bar shows project info; subsequent select-dependent commands act on this project. |
-| `J1` … `J9` | Select a job from the running/queued job list. |
-| `D` (when something selected) | Show detailed information for the selected project or job. |
-
-### Overwrite, stop, clean
+### Re-run, stop, clean
 
 | Command | Action |
 |---|---|
-| `force 2d` | Force-overwrite existing outputs and re-run decode for project 2. Required to re-run any step that's currently in `COMPLETE` / `VALIDATED` / `STALE` / `INVALID` / `HASHING`. For decode, also deletes existing `.tbc` / `_chroma.tbc` / `.tbc.json` / decode `.log` synchronously before queuing so the matrix doesn't briefly mis-read the leftover as `COMPLETE`. |
-| `stop 1e` | Stop a specific project+step job. Cancels if queued; terminates if running. |
+| `force 2d` | Force-overwrite + re-run a step (here: decode for project 2). Required to re-run any step in `COMPLETE`/`VAL`/`STALE`/`INVALID`/`HASH`. For decode specifically, also synchronously deletes existing `.tbc` / `_chroma.tbc` / `.tbc.json` / decode `.log` before queuing so the matrix doesn't briefly mis-read the leftover as `COMPLETE`. Other steps don't yet pre-delete. |
+| `stop 1e` | Stop one project+step job — cancels if queued, terminates if running. |
 | `stop all` | Stop everything immediately (terminate running + cancel queued). |
-| `cancel queue` | Cancel all queued jobs but leave any currently-running ones to finish. |
-| `clean 1e` | Reset a stuck progress display for one step (used when a previous WCC died mid-job and left a job in a confused state). |
+| `cancel queue` | Cancel all queued jobs but let currently-running ones finish. |
+| `clean 1e` | Reset a stuck progress display for one step (used when a previous WCC died mid-job and left the entry in a confused state). |
 | `clean failed` | Remove all `FAILED` entries from job history (resets the failed-count display). |
 | `clean cancelled` | Remove all `CANCELLED` entries from job history. |
-| `clean history` | Remove all completed/failed/cancelled jobs from history. |
-| `X` (when a job is selected) | Stop the selected job. |
-| `R` (when something is selected) | Retry a failed job or restart a step. |
+| `clean history` | Remove all completed / failed / cancelled entries from job history. |
 
-### Global
+### Selection
 
 | Command | Action |
 |---|---|
-| `auto` | Queue every workflow step that's currently `READY` across all projects. Useful for batch overnight runs. |
-| `H` | Show help. |
+| `1` … `9` | Select a project. Status bar shows project info; subsequent select-dependent commands (`D`, `R`) act on this project. |
+| `J1` … `J9` | Select a job from the running / queued job list. |
+| `D` | Show detailed information for the selected project or job. |
+| `R` | Retry a selected failed step (re-queues it). |
+| `X` | When a *job* is selected, stops it. (When typed as part of `1X`, opens the flags dialog instead.) |
+
+### Other
+
+| Command | Action |
+|---|---|
+| `H` | Show in-app help. |
 | `Q` | Quit back to the main menu. |
-| `cleanup` | Clean up `/tmp` temp files (ffmpeg, tbc, vhs scratch). |
-| `settemp` | Pick the disk with the most free space and set it as `$TMPDIR` for this session. |
+| `cleanup` | Clean `/tmp` temp files (`ffmpeg_*`, `tbc_*`, `vhs_*`, `tmp*`, etc.). |
+| `settemp` | Pick the disk with the most free space and set it as `$TMPDIR` for this session (useful when `/tmp` is full). |
 
 ## Flags dialog (`X`)
 
@@ -144,15 +145,14 @@ See **[[Project Flags]]** for the full per-flag detail (every flag, what it does
 
 Video standard is auto-detected from the capture metadata `.json`. You don't normally need to override it — but the `1DP` / `1DN` commands force PAL or NTSC if the metadata is wrong or missing.
 
-### Reverse field order
+### Reverse field order handling
 
-When the "Reverse field order" export flag is enabled, the toolkit transparently:
+Two export-side options, both on Page 2 of the flags dialog:
 
-1. Runs `ld-dropout-correct --reverse` on the `.tbc` first into a scratch file.
-2. Runs `tbc-video-export --reverse --no-dropout-correct` on that scratch file.
-3. Cleans up the scratch file after export.
+- **`field_order_bff`** (fast, metadata-only) — tags the output as BFF so players/NLEs present fields in the right order. No temp file. Try this first.
+- **`fix_reverse`** (slow, byte-level) — pre-passes the `.tbc` through `ld-dropout-correct --reverse` into a scratch file (~size of the source), then runs `tbc-video-export --reverse --no-dropout-correct` on that. The toolkit handles the required `--no-dropout-correct` sequencing automatically and cleans up the scratch file after export. Use only when a downstream tool ignores BFF metadata.
 
-`tbc-video-export`'s `--reverse` requires `--no-dropout-correct`; the wrapper handles the sequencing automatically.
+`vhs-decode` itself has no `--reverse` flag — there is no decode-time reverse option. See [[Project Flags]] for the full rationale and how to decide between the two.
 
 ### Automatic checksumming
 
@@ -198,14 +198,16 @@ CAPTURE (audio, .flac)
 ### One project, end-to-end
 
 ```
-1D         # decode
-1E         # export
-1A         # align (if audio capture exists)
+1M         # compress .lds → .ldf  (can run any time after capture; independent of decode)
+1D         # decode .lds → .tbc
+1E         # export .tbc → _ffv1.mkv
+1A         # align audio (if audio capture exists)
 1F         # final mux
-1M         # compress the .lds → .ldf (any time after decode)
-1mv        # verify the .ldf round-trip → writes .ldf.verified
+1mv        # validate the .ldf round-trip → writes .ldf.verified
 stage 1    # move intermediates aside, ready to archive
 ```
+
+Order is mostly flexible — compress and decode can run in parallel (they both consume the `.lds`); align can run any time after capture; only export depends on decode, and only final depends on export + align. The `auto` command picks an efficient order automatically.
 
 ### Batch overnight
 
