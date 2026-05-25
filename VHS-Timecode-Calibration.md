@@ -21,7 +21,7 @@ When capturing VHS with the Domesday Duplicator:
 - VHS playback speed varies slightly from the nominal rate
 - There's approximately 1 second of capture startup delay
 
-This system solves the **direction ambiguity problem**: previous sync methods could detect *that* audio and video were offset, but couldn't reliably determine *which direction*. With absolute frame numbers encoded in both streams, there's no ambiguity - if video shows frame 100 when audio encodes frame 102, audio is definitively 2 frames ahead.
+This system solves the **direction ambiguity problem**. Without absolute frame numbers, you can detect *that* audio and video are offset but not reliably *which direction*. By encoding the same absolute frame number in both streams (visually on the video, as an FSK burst in the audio), the offset direction is unambiguous — if video shows frame 100 when audio encodes frame 102, audio is definitively 2 frames ahead.
 
 ## How It Works
 
