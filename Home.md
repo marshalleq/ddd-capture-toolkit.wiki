@@ -1,17 +1,20 @@
-# DDD Capture Toolkit Wiki
+# DDD Capture Toolkit — An archival workflow for VHS-Decode and Domesday Duplicator
 
-**A full VHS-decode workflow control centre — capture, decode, compress, export, validate, archive.**
+**Capture, decode, compress, export, validate, archive.** Built for archivists who want to keep the original RF masters of their VHS tapes and prove cryptographically that the compressed copies are true and correct.
 
-What started as a fix for the audio-sync problem on Domesday Duplicator captures has grown into a general-purpose batch workflow system for the whole VHS-decode pipeline. If you can produce a `.lds`/`.ldf` (with or without DdD hardware), the toolkit will queue, prioritise, validate and archive the rest of the work for you.
+The toolkit grew out of a fix for the Domesday Duplicator (DdD) audio-sync problem and has since become a general-purpose batch workflow system for the entire **VHS-Decode** pipeline. If you can produce a `.lds` or `.ldf` (with or without DdD hardware), it queues, prioritises, validates and archives the rest of the work for you.
+
+The validation pipeline is the heart of it. A three-tier compress check (always-on structural check, optional end-to-end FLAC integrity, manual full sample-count round-trip against the source `.lds`), plus per-file SHA-256 logging, means you can safely delete raw `.lds` masters once their `.ldf` has been proven a complete lossless compression.
 
 ## What it does
 
-- **Batch and auto-queuing of pipeline jobs** — queue up every decode, compress, export and final-mux you have, walk away. The scheduler runs them in the right order with hardware-aware concurrency. Given enough disk space it can keep going overnight without intervention.
-- **CPU-aware scheduling** — concurrent decodes are pinned to disjoint L3 cache groups (CCDs on AMD, P/E clusters on Intel), with a configurable cap so the (N+1)th decode doesn't fight the others for cache. Other CPU-heavy jobs are dynamically re-affined to stay off the decode cores. See [[Prioritisation and Queuing]].
-- **Three-tier compress validation** — structural check, end-to-end FLAC integrity, and a manual round-trip comparison against the source `.lds`. On a passing round-trip you get a `.ldf.verified` sidecar — the gate for deleting the source. See [[Compress Validation]].
-- **Automatic content hashing** — every pipeline output's SHA-256 is recorded in a per-project `_validation.log`; the matrix surfaces `HASHING`, `VALIDATED`, `STALE`, `INVALID` states per step. See [[Checksums and Verification]].
+- **Three-tier compress validation** — structural seek check, end-to-end FLAC integrity, and a sample-count round-trip against the source `.lds`. On PASS, writes a `.ldf.verified` sidecar — the gate before you delete an original RF master. See [[Compress Validation]].
+- **Automatic content hashing** — every pipeline output's SHA-256 is recorded in a per-project `_validation.log`; the matrix surfaces `HASHING`, `VALIDATED`, `STALE`, `INVALID` states per step so file changes are spotted immediately. See [[Checksums and Verification]].
+- **Non-destructive archive staging** — one command (`stage N`) moves intermediate files into a subfolder, leaving only the archive set at the top level. Reversible via `unstage N`. See [[Workflow Control Centre]].
+- **Batch and auto-queuing of pipeline jobs** — queue every decode, compress, export and final-mux you have, walk away. The scheduler runs them in the right order with hardware-aware concurrency.
+- **CPU-aware scheduling** — concurrent VHS-Decode jobs are pinned to disjoint L3 cache groups (CCDs on AMD, P/E clusters on Intel) so they don't fight for cache. Other CPU-heavy jobs are dynamically kept off the decode cores. See [[Prioritisation and Queuing]].
 - **Live, exact progress** — the matrix shows percent / MB/s / ETA per running job. Compress progress is computed from the kernel-side input-offset (Linux `/proc`, macOS `libproc`), not estimated from compression ratio. See [[Progress Reporting]].
-- **Audio sync** — the original feature: synchronised capture with Clockgen Lite plus automatic drift compensation and VCR speed correction. Still here, still works, no longer the whole story. See [[Audio Synchronisation]].
+- **Domesday Duplicator audio sync** — the original feature: synchronised capture with Clockgen Lite, automatic offset measurement, and VCR speed compensation. CLI control of the DdD software (added as part of this project) makes the synchronisation possible. See [[Audio Synchronisation]].
 
 ## Quick Navigation
 
