@@ -21,44 +21,67 @@ python3 workflow_control_centre.py
 The matrix shows every discovered project as a row and every workflow step as a column:
 
 ```
-┌────┬─────────────────┬─────────┬──────────┬──────────┬────────┬────────┬────────┬───────┐
-│ #  │ Project         │ Capture │ Decode   │ Compress │ Export │ Align  │ Final  │ Flags │
-├────┼─────────────────┼─────────┼──────────┼──────────┼────────┼────────┼────────┼───────┤
-│ 1  │ MovieNight1985  │   VAL   │   READY  │    —     │   —    │   —    │   —    │       │
-│ 2  │ WeddingTape     │   VAL   │  45.2% ⏵ │    —     │   —    │   —    │   —    │       │
-│ 3  │ HomeMovies      │   VAL   │    OK    │   VAL    │  VAL   │ READY  │   —    │ [X]   │
-│ 4  │ Softball        │   VAL   │    OK    │ VERIFY ⏵ │   —    │   —    │   —    │       │
-│ 5  │ OldTape         │   VAL   │    OK    │   VAL    │  VAL   │  VAL   │  VAL   │       │
-│ 6  │ ArchivedClip    │  ARCH   │   ARCH   │   ARCH   │  ARCH  │  ARCH  │  ARCH  │       │
-└────┴─────────────────┴─────────┴──────────┴──────────┴────────┴────────┴────────┴───────┘
+┌────┬─────────────────┬─────────┬──────────┬───────────┬────────┬────────┬────────┬───────┐
+│ #  │ Project         │ Capture │ Decode   │ Compress  │ Export │ Align  │ Final  │ Flags │
+├────┼─────────────────┼─────────┼──────────┼───────────┼────────┼────────┼────────┼───────┤
+│ 1  │ MovieNight1985  │   VAL   │   READY  │     —     │   —    │   —    │   —    │       │
+│ 2  │ WeddingTape     │   VAL   │  45.2% ⏵ │     —     │   —    │   —    │   —    │       │
+│ 3  │ HomeMovies      │   VAL   │    OK    │    VAL    │  VAL   │ READY  │   —    │ [X]   │
+│ 4  │ Softball        │   VAL   │    OK    │ VFY 42% ⏵ │   —    │   —    │   —    │       │
+│ 5  │ OldTape         │   VAL   │    OK    │    VAL    │  VAL   │  VAL   │  VAL   │       │
+│ 6  │ ArchivedClip    │  ARCH   │   ARCH   │   ARCH    │  ARCH  │  ARCH  │  ARCH  │       │
+└────┴─────────────────┴─────────┴──────────┴───────────┴────────┴────────┴────────┴───────┘
 ```
+
+In a real terminal, progress cells fill multiple lines and are **colour-coded by state**: a running decode (PROCESSING) shows a *blue* bar, post-compress Tier 2 validation (VERIFYING) shows a *bright yellow* bar with the `VFY` prefix, an auto-checksum (HASHING) shows flashing bright cyan, and so on. The single-line ASCII sample above shows the prefix labels (`VFY`, `HASH`, `QUE`) that flag the non-PROCESSING progress states; PROCESSING cells are left unlabelled because the column name (Decode, Compress, etc.) already identifies the work.
 
 The Decode column tops out at `OK` rather than `VAL` even when decode completes successfully — decode outputs (`.tbc`, `.tbc.json`) are intentionally not hash-tracked because they're regenerable from the `.ldf`. Every other pipeline step *is* hashed, so its cell goes through `OK → HASH → VAL` over the few seconds following completion.
 
 ### Status indicators (every state)
 
-Each cell shows one of the following:
+Each cell shows one of the following. Cells with a live progress bar **colour the bar and the percent text by the state**, so PROCESSING (blue), VERIFYING (yellow), and HASHING (cyan) are visually distinct at a glance. The three post-step progress states also include a short label prefix so they remain distinguishable in monochrome terminals or for users who don't have the colour map memorised.
 
-| Status | Colour (terminal) | Meaning |
-|---|---|---|
-| `—` (MISSING) | dim grey | Prerequisites not satisfied; can't start yet. |
-| `READY` | white | Prerequisites met; can be started. |
-| `QUEUED` | dim grey | Waiting in the job queue for a free slot. |
-| `XX.X%` (PROCESSING) | blue, progress bar | Step is running. Cell shows live percent, MB/s or fps, and ETA. |
-| `OK` (COMPLETE) | green | Step finished successfully; no hash recorded yet. |
-| `VAL` (VALIDATED) | bright green | Step complete **and** its hash matches the recorded value — file hasn't changed since hashing. |
-| `HASH` (HASHING) | bright cyan, flashing | A checksum job is currently computing the hash for this step's outputs. Transient — flips to `VALIDATED` (or `STALE`/`INVALID`) when done. |
-| `VERIFY` (VERIFYING) | bright yellow, progress bar | An `Nmv` Tier 3 round-trip validation **or** the post-compress Tier 2 FLAC integrity job is running. Shown only on the Compress column. |
-| `STALE` | yellow | A hash was recorded earlier but the file's size or mtime has changed since — re-hash or verify before relying on it. |
-| `INVALID` | bold red | An explicit `verify` re-hashed the file and the new hash disagrees with the recorded one — file may be corrupt. |
-| `FAIL` (FAILED) | red | The job for this step's most-recent run failed. Check the job line for the error message. |
-| `VIDEO_ONLY` | orange | The project has no audio capture; only video steps will run. |
-| `ARCH` (ARCHIVED) | bright magenta | Project has been staged for archive (a `<basename>.intermediate/` subfolder exists). All steps display ARCHIVED until you `unstage N`. |
-| `[X]` (Flags column) | — | Project has custom decode/export/compress/align/segment flags configured. |
+| Status | Cell label | Colour | Meaning |
+|---|---|---|---|
+| MISSING | `—` | dim grey | Prerequisites not satisfied; can't start yet. |
+| READY | `READY` | white | Prerequisites met; can be started. |
+| QUEUED | `QUE 0.0%` (with bar) | dim grey | Waiting in the job queue for a free slot. |
+| PROCESSING | `XX.X%` (with bar) | **blue** | The step itself is running. Cell shows live percent, MB/s or fps, and ETA. No prefix — the column name already identifies the work. |
+| COMPLETE | `OK` | green | Step finished successfully; no hash recorded yet. |
+| VALIDATED | `VAL` | bright green | Step complete **and** its hash matches the recorded value — file hasn't changed since hashing. |
+| HASHING | `HASH` | bright cyan, flashing | A checksum job is computing the hash for this step's outputs. Transient — flips to `VAL` (or `STALE`/`INVALID`) when done. |
+| VERIFYING | `VFY XX.X%` (with bar) | **bright yellow** | An `Nmv` Tier 3 round-trip validation **or** the post-compress Tier 2 FLAC integrity job is running. Shown only on the Compress column. The `VFY` prefix flags this as a post-step phase, not the compress itself. |
+| STALE | `STALE` | yellow | A hash was recorded earlier but the file's size or mtime has changed since — re-hash or verify before relying on it. |
+| INVALID | `INVALID` | bold red | An explicit `verify` re-hashed the file and the new hash disagrees with the recorded one — file may be corrupt. |
+| FAILED | `FAIL` | red | The job for this step's most-recent run failed. Check the job line for the error message. |
+| VIDEO_ONLY | `VIDEO_ONLY` | orange | The project has no audio capture; only video steps will run. |
+| ARCHIVED | `ARCH` | bright magenta | Project has been staged for archive (a `<basename>.intermediate/` subfolder exists). All steps display ARCHIVED until you `unstage N`. |
+| (flags) | `[X]` | — | Project has custom decode/export/compress/align/audio/segment flags configured. |
+
+**The "is compress still going?" rule of thumb:** if the Compress cell is *blue* with no prefix, the actual compress is running. If it's *bright yellow* with `VFY`, the compress finished and the post-write Tier 2 FLAC integrity validation is running. If you can't tell them apart, the colours aren't working in your terminal and you can fall back to the prefix — VFY means verification, no prefix means the step itself.
 
 ### Job list
 
 Below the matrix, a panel lists currently-running and queued jobs, numbered `J1`, `J2`, … Each line shows project name, step, status, progress, rate, and ETA.
+
+### Resources panel
+
+A small panel on the right side of the layout shows live system resource usage:
+
+```
+┌── Resources ──┐
+│ CPU:  ██░░ 25%│
+│ RAM:  ████ 41%│
+│ Disk: █░░░ 12%│
+│ GPU:  █░░░  8%│   ← NVIDIA only; rows silently skipped on non-NVIDIA systems
+│ VRAM: █░░░ 19%│
+└───────────────┘
+```
+
+- **CPU / RAM / Disk** come from `psutil` (sampled at 0.1 s for CPU, instantaneous for RAM and disk).
+- **GPU / VRAM** come from `nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total`. The probe runs once on startup (`shutil.which`); if `nvidia-smi` isn't present, the two rows are silently skipped — no error, no layout shift. Multi-GPU systems show the primary GPU (sufficient for a status panel). Subprocess invocations are cached at 0.5 s TTL so the WCC's 4 Hz UI refresh doesn't translate into four `nvidia-smi` calls per second.
+
+When running compress in GPU mode (`compress_use_gpu = True` in `config.json`, which uses `ld-compress -a` / `flaldf` / OpenCL), the GPU row should jump to 80–100% and VRAM should rise by a couple of GiB for the duration of the compress. After compress completes the GPU drops back to idle while the post-compress Tier 2 `compress-validate` job runs — that one is CPU-only (it streams the `.ldf` through `ld-ldf-reader`).
 
 ## Command reference
 
