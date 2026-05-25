@@ -70,12 +70,34 @@ For each project step (capture, decode, compress, export, align, final), the WCC
 | `Queued` | Waiting in job queue | dim |
 | `Processing` | Step actively running | blue |
 | `Failed` | Last attempt failed | red |
-| `Complete` | File exists, no hash recorded | green |
+| `Complete` | File exists, no hash recorded (non-COMPRESS columns). For the COMPRESS column this state is never displayed — see `Needs 1mv` below. | green |
 | **`Hashing…`** | Checksum job actively running for this step's outputs | bright cyan, **flashing 1 Hz** |
-| **`Validated`** | Hash recorded; size + mtime still match the recorded values | bright green |
+| **`Needs 1mv`** | **COMPRESS column only.** The `.ldf` exists but the `.ldf.validated` sidecar does not — Tier 3 has not passed, the `.lds` is NOT yet safe to delete. The label tells you the exact command to run. (Auto Tier 3 validate is on by default; manual `1mv` is only needed when the auto-mode didn't run — typically because the `.lds` was missing at compress time, or for projects compressed before the auto-mode existed.) | green |
+| **`Validated`** | **COMPRESS column:** the `.ldf.validated` sidecar exists AND the hash is current — Tier 3 has passed, the `.lds` is safe to delete. **Other columns:** the file's recorded hash still matches what's on disk (there's no Tier-3 gate for non-COMPRESS steps). | bright green |
 | **`Touched`** | Size still matches; **mtime differs**. Content almost certainly fine — common after a copy roundtrip that didn't preserve mtime (Finder, SMB, `rsync` without `-t`). Run `check N` to confirm and self-heal. | yellow |
 | **`Changed`** | **Size differs** from the recorded value. Content has definitely changed — investigate before doing anything else. | orange |
 | **`INVALID`** | A `check` run already re-hashed the file and the hash did not match. Treat as a corruption alert. | bold red |
+
+### The COMPRESS column tells you exactly what to do
+
+The `.lds`-deletion decision rides on **one fact**: does the `.ldf.validated` sidecar exist next to the `.ldf`? That sidecar is written only by a Tier 3 PASS (the byte-count round-trip against the source `.lds`). Without it, the `.lds` is not safe to delete — regardless of any other hash record that may exist.
+
+The COMPRESS column reflects this directly:
+
+| Cell label | What it means | Action |
+|---|---|---|
+| `Validated` (bright green) | `.ldf.validated` sidecar present and hash current | `.lds` is safe to delete (or `stage N`, then `rm -rf <project>.intermediate/`) |
+| `Needs 1mv` (green) | `.ldf.validated` sidecar **missing** | Run `1mv` — the label is literal. Auto Tier 3 validate would have done it for you, but for whatever reason didn't (or hasn't yet). The `.lds` is NOT safe to delete. |
+| `Touched` (yellow) | Sidecar present but file mtime differs from when it was hashed | Run `check 1` to confirm content and self-heal |
+| `Changed` (orange) | Sidecar present but file size differs | Investigate — the `.ldf` is not the file the sidecar was written for |
+| `INVALID` (bold red) | A `check` run found a hash mismatch | Treat as a corruption alert; do not delete anything |
+| `Verifying` (bright yellow, animated) | A Tier 2 or Tier 3 validation is running right now | Wait — it'll resolve to one of the states above |
+| `Hashing…` (cyan, flashing) | The auto-checksum job is running | Wait — it'll resolve to one of the states above |
+| `Processing` (blue, animated) | The compress itself is still running | Wait |
+
+Everything else (READY, QUEUED, FAILED) means the compress step itself hasn't reached a finished `.ldf` yet, so the question of "is the `.lds` safe to delete?" doesn't apply.
+
+The rule is simple: **`Validated` in the COMPRESS column = `.lds` safe to delete. Anything else = no.**
 
 `Touched` and `Changed` tell you *what kind of change happened* — and therefore how worried to be — without having to re-hash anything. A copy roundtrip that bumped only the mtime shows `Touched` (safe to re-check); a file that's grown or shrunk shows `Changed` (something is wrong).
 

@@ -48,11 +48,12 @@ Each cell shows one of the following. Cells with a live progress bar **colour th
 | QUEUED | `QUE 0.0%` (with bar) | dim grey | Waiting in the job queue for a free slot. |
 | PROCESSING | `XX.X%` (with bar) | **blue** | The step itself is running. Cell shows live percent, MB/s or fps, and ETA. No prefix — the column name already identifies the work. |
 | COMPLETE | `OK` | green | Step finished successfully; no hash recorded yet. |
-| VALIDATED | `VAL` | bright green | Step complete **and** its hash matches the recorded value — file hasn't changed since hashing. |
-| HASHING | `HASH` | bright cyan, flashing | A checksum job is computing the hash for this step's outputs. Transient — flips to `VAL` (or `TOUCHED`/`CHANGED`/`INVALID`) when done. |
-| VERIFYING | `VFY XX.X%` (with bar) | **bright yellow** | An `Nmv` Tier 3 round-trip validation **or** the post-compress Tier 2 FLAC integrity job is running. Shown only on the Compress column. The `VFY` prefix flags this as a post-step phase, not the compress itself. |
-| TOUCHED | `TOUCHED` | yellow | A hash was recorded earlier; the file's size still matches but its **mtime** has changed. Content almost certainly fine — Finder, SMB, or `rsync` without `-t` are common causes. Run `check N` to confirm and self-heal back to `VAL`. |
-| CHANGED | `CHANGED` | orange | A hash was recorded earlier and the file's **size** has changed. Content has definitely changed — investigate before trusting the file. |
+| VALIDATED | `Validated` | bright green | **COMPRESS column:** `.ldf.validated` sidecar present and hash current — the `.lds` is safe to delete. **Other columns:** the file's recorded hash still matches what's on disk. |
+| NEEDS 1MV | `Needs 1mv` | green | **COMPRESS column only.** The `.ldf` is there but the `.ldf.validated` sidecar is missing — Tier 3 hasn't passed, the `.lds` is NOT safe to delete. The label tells you the exact command to run. |
+| HASHING | `Hashing…` | bright cyan, flashing | A checksum job is computing the hash for this step's outputs. Transient — flips to `Validated` (or `Touched`/`Changed`/`INVALID`) when done. |
+| VERIFYING | `VFY XX.X%` (with bar) | **bright yellow** | An `Nmv` Tier 3 round-trip validation **or** the post-compress Tier 2 FLAC integrity job is running. Shown only on the COMPRESS column. The `VFY` prefix flags this as a post-step phase, not the compress itself. |
+| TOUCHED | `Touched` | yellow | A hash was recorded earlier; the file's size still matches but its **mtime** has changed. Content almost certainly fine — Finder, SMB, or `rsync` without `-t` are common causes. Run `check N` to confirm and self-heal back to `Validated`. |
+| CHANGED | `Changed` | orange | A hash was recorded earlier and the file's **size** has changed. Content has definitely changed — investigate before trusting the file. |
 | INVALID | `INVALID` | bold red | An explicit `check` re-hashed the file and the new hash disagrees with the recorded one — file may be corrupt. |
 | FAILED | `FAIL` | red | The job for this step's most-recent run failed. Check the job line for the error message. |
 | VIDEO_ONLY | `VIDEO_ONLY` | orange | The project has no audio capture; only video steps will run. |
@@ -279,7 +280,7 @@ The `stage` step is purely organisational — it tidies the archive folder. It d
 ## Tips
 
 - **Test first** — use [[Segment Mode]] (page 5 of the flags dialog) to decode a 2-minute segment before committing to a full decode.
-- **Watch the colours** — the five "post-completion" states say very different things: green `COMPLETE` = file exists but no hash; bright green `VALIDATED` = hash matches; yellow `TOUCHED` = mtime bumped, content probably fine (run `check N` to confirm and self-heal); orange `CHANGED` = file size differs, content has definitely changed; red `INVALID` = a re-check found a hash mismatch. Treat anything other than VALIDATED with suspicion before deleting masters.
+- **Watch the colours** — for the COMPRESS column specifically, bright green `Validated` is the **only** state where the `.lds` is safe to delete (it means the `.ldf.validated` sidecar is present and the file is unchanged). Green `Needs 1mv` literally tells you what to run; yellow `Touched`/orange `Changed` flag a file that's drifted from its recorded state; red `INVALID` is a corruption alert. Other columns use `Validated` to mean "hash is current" — they don't have a Tier-3 gate.
 - **`force` deletes first** — running `force 2d` deletes existing decode outputs before queuing, so the matrix doesn't briefly mis-read leftover files as `COMPLETE`. The same isn't (yet) true of other steps; check the cell goes through `PROCESSING` not straight to `COMPLETE` if in doubt.
 - **`Nmv` is the gate** — never delete a `.lds` without first running `Nmv` and seeing a `.ldf.validated` sidecar appear. The wiki page [[Compress Validation]] explains why.
 - **`.sha256` sidecars are portable** — every hashed file gets a `<file>.sha256` companion in `sha256sum -c` format. Anyone with stock `sha256sum` / `shasum` / `Get-FileHash` can verify the file without this toolkit.
