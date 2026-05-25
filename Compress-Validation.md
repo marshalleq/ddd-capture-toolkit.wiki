@@ -1,22 +1,8 @@
 # Compress Validation
 
-The compress step turns a captured `.lds` (raw 10-bit RF samples) into a `.ldf` (FLAC-compressed master), typically reducing storage by 30-50% with no quality loss. The compressed `.ldf` is intended as your *replacement* for the `.lds` — i.e. once you trust the `.ldf`, the `.lds` can be deleted.
+The compress step turns a captured `.lds` (raw 10-bit RF samples) into a `.ldf` (FLAC-compressed master), reducing storage by 30–50% with no quality loss. The `.ldf` is intended as your *replacement* for the `.lds` — once you trust it, the `.lds` can be deleted.
 
-That's the whole point of the compress step, **but it also makes silent compress failures genuinely dangerous**: if the compress reports "completed" but actually wrote a truncated file, deleting the `.lds` would lose your master forever.
-
-This page explains the three-tier validation system the toolkit uses to make that path safe.
-
-## The problem
-
-The `ld-compress` tool (which wraps `ffmpeg` or `flaldf` depending on CPU/GPU mode) has been observed to exit with status code `0` even when it stopped writing partway through the source. The Workflow Control Centre's progress display jumps from e.g. "27 min remaining" straight to "completed" in an instant, but the resulting `.ldf` only contains a fraction of the source content.
-
-The toolkit's original validation criteria were:
-
-1. `ld-compress` exited cleanly (return code 0)
-2. The `.ldf` file exists on disk
-3. The `.ldf` file is non-empty
-
-All three pass for a silently-truncated file. So the toolkit applies three additional layers of validation, each with different cost / coverage trade-offs.
+The compress validation system layers three independent checks over that step so a silently-incomplete `.ldf` can't be mistaken for a good one. Tier 1 is mandatory and runs automatically; Tier 2 is on by default and toggleable per project; Tier 3 is user-initiated for the moment you're about to delete the source `.lds`.
 
 ## Tier 1: Structural seek check (always on, ~1 second)
 
@@ -43,7 +29,9 @@ All three pass for a silently-truncated file. So the toolkit applies three addit
 
 **Misses.** Nothing within the FLAC stream's CRC coverage — but does *not* compare sample counts against the source. That's what Tier 3 is for.
 
-**Status.** Enabled per project via the `flac_integrity_check` flag in **COMPRESS FLAGS** (X menu → page 4). Defaults to **on** because losing your source `.lds` to a silently-bad `.ldf` is much worse than the 45 minutes of integrity checking. Disable per project only if you're comfortable trusting Tier 1 alone (e.g. for fast iteration on short captures).
+**Status.** Enabled per project via the `flac_integrity_check` flag in **COMPRESS FLAGS** (X menu → page 4). Defaults to **on**.
+
+**When to disable.** Long captures where 45+ minutes of post-compress check is a meaningful fraction of the workflow time, fast iteration on short test captures, or workflows that run Tier 3 separately on a schedule. Leave it on for archival masters.
 
 **How to toggle:**
 
@@ -92,20 +80,6 @@ For a typical capture, this is the pattern that produces the safest masters with
 2. **Tier 2 runs automatically** if `flac_integrity_check` is on (the default). Wait for it to finish before moving on; ~45 minutes for a 2.5 hour tape.
 3. **Before deleting the source `.lds`**, optionally run **Tier 3** via `1mv` for absolute certainty. This re-runs a similar pass to Tier 2 but with explicit byte counting. Use this on irreplaceable masters; skip it for everyday captures where Tier 1 + Tier 2 is sufficient.
 4. **Once Tier 3 reports PASS**, the `.lds` can be deleted.
-
-## Why Tier 2 isn't simply "always on, can't disable"
-
-Some users have one of:
-
-- Very long captures where 45+ minutes of post-compress check is a significant fraction of the workflow time
-- Confidence in their hardware that Tier 1 is sufficient
-- A separate verification workflow (e.g. periodically running Tier 3 manually) and don't need the automatic version
-
-For those cases, disabling `flac_integrity_check` per project is reasonable. The default of **on** matches the conservative position that data safety beats workflow speed.
-
-## Why Tier 3 isn't automatic
-
-Tier 3 is essentially the same work as Tier 2 but with one extra step (byte counting). Having both run automatically would double the post-compress time for marginal additional safety in normal operation. Tier 3 exists as a user-initiated command for the specific case of "I'm about to delete the source — confirm one more time."
 
 ## What if validation finds a bad `.ldf`?
 
