@@ -52,7 +52,7 @@ The compress validation system layers three independent checks over that step so
 
 **Misses.** Nothing structural. Does not validate that the actual *content* is meaningful (a `.ldf` of noise would pass — but `ld-compress` would never produce one).
 
-**Status.** User-initiated only. Run before any irreversible action (e.g. deleting the source `.lds` after the compress).
+**Status.** User-initiated by default, or auto-runs after every compress when the per-project `auto_tier3_validate` flag is on (see [Auto Tier 3 after compress](#auto-tier-3-after-compress) below). Run before any irreversible action (e.g. deleting the source `.lds` after the compress).
 
 **How to run:**
 
@@ -74,13 +74,47 @@ On PASS, the toolkit writes a `<basename>.ldf.validated` sidecar next to the `.l
 
 If the source `.lds` has already been deleted, Tier 3 falls back to running the Tier 2 integrity check on the `.ldf` alone (since it can't compare sample counts without the source). No `.ldf.validated` sidecar is written in that case, since the gate requires an actual lds-vs-ldf comparison.
 
+## Auto Tier 3 after compress
+
+For batch archival — the headline use case of this toolkit — the **Auto Tier 3 validate** setting (system default **ON**) makes the `.lds` safely deletable as soon as compress finishes, with no manual `1mv` step.
+
+When this is on (system-wide or per-project), the toolkit:
+
+1. Runs the compress (`1M`) and Tier 1 as normal.
+2. **Skips Tier 2.** Tier 3 is a strict superset of Tier 2 — same decode pass, plus the sample-count comparison — so running both back-to-back wastes ~45 min per capture.
+3. **Automatically enqueues a `compress-validate-tier3` job** for the `.ldf` against the source `.lds`.
+4. On PASS, writes the `.ldf.validated` sidecar — the `.lds` is now safely deletable.
+
+Combined timeline for a 2.5 h tape:
+
+| Mode | Compress | Tier 2 (auto) | Manual `1mv` | Tier 3 (auto) | Total time to "delete .lds safely" |
+|---|---|---|---|---|---|
+| Default (Auto Tier 3 **on**) | ~45 min | — (skipped) | — | ~45 min | **~90 min, fully unattended** |
+| Auto Tier 3 off + manual `1mv` | ~45 min | ~45 min | ~45 min | — | ~135 min, one click required |
+| Auto Tier 3 off, no `1mv` | ~45 min | ~45 min | — | — | Tier 2 PASS only — no `.ldf.validated` sidecar; manual `1mv` still required |
+
+### Where to set it
+
+- **Global default** — VHS-Decode menu → Performance Settings → "Toggle Auto Tier 3 validate". Lives in `config/config.json` under `performance_settings.auto_tier3_validate`. System default is **on**; turn off if you specifically want Tier 2 to be the post-compress check for everything.
+- **Per-project override** — WCC: `1X` → COMPRESS FLAGS → "Auto Tier 3 validate". When unset (the default), the project inherits the global. When set explicitly (on or off), the project overrides the global. Useful for one-off captures where the `.lds` won't be retained at all.
+
+### What happens if the `.lds` isn't on disk
+
+Tier 3 needs the source `.lds` to compute the expected sample count. If the `.lds` is missing when compress finishes (e.g. you moved it to slow storage before compress completed, or it was already on a removable disk), the toolkit:
+
+- **Records a loud warning** in the project's `_validation.log`: a `Tier 3 (auto): SKIPPED — …` entry that names the missing file and states clearly that **no `.ldf.validated` sidecar will be written**.
+- **Logs a warning** to the job logger so it's visible in any monitoring you have set up.
+- **Does not run Tier 2 in its place.** Substituting a lesser check (Tier 2 PASS does not get you `.lds`-deletable) would mask the fact that your requested validation didn't happen. The absence of the `.ldf.validated` sidecar is the deliberate signal that the gate didn't fire.
+
+Recovery: put the `.lds` back where it was and run `1mv` manually, or accept the `.ldf` as Tier-1-only and decide based on downstream pipeline use.
+
 ## Recommended workflow
 
 For a typical capture, this is the pattern that produces the safest masters with the least time wasted:
 
 1. **Compress** the `.lds` to `.ldf` via the normal workflow (`1M` etc.). Tier 1 runs automatically (~1 second).
-2. **Tier 2 runs automatically** if `flac_integrity_check` is on (the default). Wait for it to finish before moving on; ~45 minutes for a 2.5 hour tape.
-3. **Before deleting the source `.lds`**, optionally run **Tier 3** via `1mv` for absolute certainty. This re-runs a similar pass to Tier 2 but with explicit byte counting. Use this on irreplaceable masters; skip it for everyday captures where Tier 1 + Tier 2 is sufficient.
+2. **Tier 2 runs automatically** if `flac_integrity_check` is on (the default) — *unless* `auto_tier3_validate` is also on, in which case Tier 2 is skipped because Tier 3 is a strict superset. Wait for the auto-validation to finish; ~45 minutes for a 2.5 hour tape.
+3. **For irreplaceable masters**: enable `auto_tier3_validate` so Tier 3 runs automatically, OR run **Tier 3** manually via `1mv` after compress. This adds the byte-count comparison against the source `.lds`. The auto-flag is the easier path for batch archival; manual `1mv` is fine for one-offs.
 4. **Once Tier 3 reports PASS** (and the `.ldf.validated` sidecar exists next to the `.ldf`), the `.lds` can be deleted. The `stage N` archive command will refuse to move intermediates without that sidecar.
 
 ## What if validation finds a bad `.ldf`?

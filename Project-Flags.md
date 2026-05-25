@@ -91,9 +91,10 @@ These two flags exist only for backwards compatibility with old project configs 
 
 | Flag (config key) | Default | Effect |
 |---|---|---|
-| `flac_integrity_check` | **on** | After compress completes, auto-queue a `compress-validate` job that streams the `.ldf` through `ld-ldf-reader` to verify every FLAC frame's CRC decodes cleanly end-to-end (Tier 2). Catches silent partial-compress failures that the always-on structural seek check (Tier 1) can miss. Slow (minutes to tens of minutes depending on capture length) but on by default — losing your source `.lds` to a bad compress is much worse than waiting. |
+| `flac_integrity_check` | **on** | After compress completes, auto-queue a `compress-validate` job that streams the `.ldf` through `ld-ldf-reader` to verify every FLAC frame's CRC decodes cleanly end-to-end (Tier 2). Catches silent partial-compress failures that the always-on structural seek check (Tier 1) can miss. Slow (minutes to tens of minutes depending on capture length) but on by default — losing your source `.lds` to a bad compress is much worse than waiting. Automatically superseded by `auto_tier3_validate` when that's on (Tier 3 does Tier 2's work too). |
+| `auto_tier3_validate` | inherits global (system default **on**) | Per-project override of the global Auto Tier 3 setting. When on, the toolkit auto-runs **Tier 3** (`.ldf`-vs-`.lds` sample-count comparison — same check as the manual `1mv` command) immediately after a successful compress. On PASS, the `.ldf.validated` sidecar appears and the source `.lds` becomes safely deletable with no further user action. Configure the system default via VHS-Decode menu → Performance Settings → Toggle Auto Tier 3 validate. If the `.lds` is missing when compress finishes, Tier 3 is skipped with a loud warning in the project's `_validation.log` — there is no silent fallback to a lesser check. |
 
-See [[Compress Validation]] for the full three-tier model: always-on structural seek check (Tier 1) + toggleable end-to-end FLAC integrity (Tier 2, this flag) + user-initiated `Nmv` full sample-count check (Tier 3).
+See [[Compress Validation]] for the full three-tier model: always-on structural seek check (Tier 1) + toggleable end-to-end FLAC integrity (Tier 2, `flac_integrity_check`) + `Nmv` full sample-count check (Tier 3, run manually or auto via `auto_tier3_validate`).
 
 ## Page 5 — Segment configuration
 

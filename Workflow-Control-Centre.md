@@ -249,13 +249,32 @@ force 1d   # force-overwrite outputs and re-run decode for project 1
 
 ### Reclaim disk space safely
 
+The `.ldf.validated` sidecar is the gate. Once it exists, the source `.lds` is safe to delete — directly, or via the optional `stage` housekeeping flow below.
+
+**Fastest path (manual):**
+
 ```
-1mv                                  # confirm round-trip on the .ldf
+1M                                   # compress .lds → .ldf      (~45 min, 2.5 h tape)
+1mv                                  # Tier 3 round-trip check   (~45 min)
+# … wait for ✓ Validate PASS + Sidecar: Project.ldf.validated
+rm "Project.lds"                     # the .lds is now safely deletable
+```
+
+**Fully unattended (set per project):**
+
+`1X` → COMPRESS FLAGS → enable "Auto Tier 3 validate after compress". The toolkit will then auto-enqueue Tier 3 the moment compress finishes; you can `rm` the `.lds` as soon as `.ldf.validated` appears, no second command needed. (See [[Compress Validation]] for details.)
+
+**With the `stage` housekeeping move (optional, keeps `.lds` reversible):**
+
+```
+1mv                                  # or rely on auto_tier3_validate
 # … wait for ✓ Validate PASS + Sidecar: Project.ldf.validated
 stage 1                              # move .lds + intermediates into Project.intermediate/
-# … verify the archive set looks right in the top-level directory
+# … verify the archive set looks right at the top-level
 rm -rf "Project.intermediate"        # when you trust the move; outside the WCC
 ```
+
+The `stage` step is purely organisational — it tidies the archive folder. It does *not* add safety beyond what `.ldf.validated` already proved.
 
 ## Tips
 
