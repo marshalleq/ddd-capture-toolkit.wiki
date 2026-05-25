@@ -70,7 +70,9 @@ The validation runs in a background thread so the WCC stays responsive. Result a
 - **Pass** — e.g. *"✓ Validate PASS for Tape.ldf: decoded 725,031,579,648 bytes (expected 725,031,583,744, 100.0000%) in 2578s. Safe to delete .lds."*
 - **Fail** — e.g. *"✗ Validate FAIL for Tape.ldf: decoded 350,000,000,000 bytes, expected 725,031,583,744 (48.27%). DO NOT DELETE .lds."*
 
-If the source `.lds` has already been deleted, Tier 3 falls back to running the Tier 2 integrity check on the `.ldf` alone (since it can't compare sample counts without the source).
+On PASS, the toolkit writes a `<basename>.ldf.validated` sidecar next to the `.ldf`. The sidecar records the lds/ldf sizes, mtimes, SHA-256 hashes, decoded-vs-expected byte counts, tolerance, and the elapsed time of the validation — enough that a future reader can re-derive the verdict from the data, not just trust a token. Presence of this sidecar is the gate the `stage N` archive command checks before moving intermediates aside.
+
+If the source `.lds` has already been deleted, Tier 3 falls back to running the Tier 2 integrity check on the `.ldf` alone (since it can't compare sample counts without the source). No `.ldf.validated` sidecar is written in that case, since the gate requires an actual lds-vs-ldf comparison.
 
 ## Recommended workflow
 
@@ -79,7 +81,7 @@ For a typical capture, this is the pattern that produces the safest masters with
 1. **Compress** the `.lds` to `.ldf` via the normal workflow (`1M` etc.). Tier 1 runs automatically (~1 second).
 2. **Tier 2 runs automatically** if `flac_integrity_check` is on (the default). Wait for it to finish before moving on; ~45 minutes for a 2.5 hour tape.
 3. **Before deleting the source `.lds`**, optionally run **Tier 3** via `1mv` for absolute certainty. This re-runs a similar pass to Tier 2 but with explicit byte counting. Use this on irreplaceable masters; skip it for everyday captures where Tier 1 + Tier 2 is sufficient.
-4. **Once Tier 3 reports PASS**, the `.lds` can be deleted.
+4. **Once Tier 3 reports PASS** (and the `.ldf.validated` sidecar exists next to the `.ldf`), the `.lds` can be deleted. The `stage N` archive command will refuse to move intermediates without that sidecar.
 
 ## What if validation finds a bad `.ldf`?
 

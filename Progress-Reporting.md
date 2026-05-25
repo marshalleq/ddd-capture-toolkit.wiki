@@ -367,7 +367,7 @@ job.progress = 100.0  # Output verified
 
 ### 6. NMV LDF VALIDATION (`Nmv` command)
 
-Triggered manually by typing `Nmv` (where N is the project number) in the WCC. Not a queued job — runs in a WCC background thread. Same Tier 3 sample-count comparison `compress-validate` performs at Tier 2 (FLAC stream integrity), **plus** a comparison of the decoded byte count against what the source `.lds` would have produced. On PASS, writes a `<basename>.ldf.verified` sidecar — the operator's "safe to delete `.lds`" gate.
+Triggered manually by typing `Nmv` (where N is the project number) in the WCC. Not a queued job — runs in a WCC background thread. Same Tier 3 sample-count comparison `compress-validate` performs at Tier 2 (FLAC stream integrity), **plus** a comparison of the decoded byte count against what the source `.lds` would have produced. On PASS, writes a `<basename>.ldf.validated` sidecar — the operator's "safe to delete `.lds`" gate.
 
 #### Refusal Condition
 
@@ -397,12 +397,12 @@ The analyzer flips the COMPRESS cell to `VERIFYING` (bright yellow) for the dura
 
 #### Result Handling
 
-| Outcome | Status bar | `.ldf.verified` sidecar |
+| Outcome | Status bar | `.ldf.validated` sidecar |
 |---|---|---|
 | Sample counts match (within 1 MB FLAC alignment) | `✓ Validate PASS … Safe to delete .lds. Sidecar: …` | **Written** with the comparison numbers (sizes, decoded vs expected, tolerance, ratio, elapsed, source `.lds` and `.ldf` hashes). |
-| Sample counts disagree | `✗ Validate FAIL … DO NOT DELETE .lds.` | Removed if a stale one was present. |
+| Sample counts disagree | `✗ Validate FAIL … DO NOT DELETE .lds.` | Removed if a previous one was present. |
 
-The `.ldf.verified` file is also the gate for the `stage N` archive-prep command (which refuses to run without it).
+The `.ldf.validated` file is also the gate for the `stage N` archive-prep command (which refuses to run without it).
 
 #### Dependencies
 
@@ -601,7 +601,7 @@ produces:
 - **Changed:** Compress job (`lds-compress`) now represents only the write phase — progress 0 → 100% based on bytes-consumed-from-`.lds`. Reaches 100% exactly when the last byte of input is consumed. No reserved bands, no internal Tier 2.
 - **Added:** New `compress-validate` job type. Auto-queued after a successful `lds-compress` (gated by the per-project `flac_integrity_check` flag). Runs the slow Tier 2 FLAC integrity check with byte-based 0 → 100% progress against `lds_size * 4 / 5 * 2`. Failure marks the job FAILED; result logged to `_validation.log` as Tier 2.
 - **Added:** New `VERIFYING` matrix step status (bright yellow). Triggered by either (a) the analyzer's `ldf_validation_in_progress` dict (populated by `Nmv`) or (b) a `RUNNING` `compress-validate` job. The COMPRESS cell flips to VERIFYING for the duration with its own progress bar / percent / MB/s / ETA — same visual shape as a running decode.
-- **Added:** `Nmv` (manual `.ldf` vs `.lds` round-trip) writes a `<basename>.ldf.verified` sidecar on PASS containing the actual comparison numbers, sizes, hashes, and tolerance. Sidecar removed on FAIL.
+- **Added:** `Nmv` (manual `.ldf` vs `.lds` round-trip) writes a `<basename>.ldf.validated` sidecar on PASS containing the actual comparison numbers, sizes, hashes, and tolerance. Sidecar removed on FAIL.
 - **Fixed:** Earlier interim "cap at 89% reserved-band" approach for compress progress caused the cell to freeze for many minutes during the trailing input-read window. Removed; progress now runs cleanly to 100% on the write phase, then the cell flips state to VERIFYING for Tier 2.
 
 ### 2025-12-18

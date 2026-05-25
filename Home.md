@@ -8,8 +8,8 @@ The validation pipeline is the heart of it. A three-tier compress check (always-
 
 ## What it does
 
-- **Three-tier compress validation** — structural seek check, end-to-end FLAC integrity, and a sample-count round-trip against the source `.lds`. On PASS, writes a `.ldf.verified` sidecar — the gate before you delete an original RF master. See [[Compress Validation]].
-- **Automatic content hashing** — every pipeline output's SHA-256 is recorded in a per-project `_validation.log`; the matrix surfaces `HASHING`, `VALIDATED`, `STALE`, `INVALID` states per step so file changes are spotted immediately. See [[Checksums and Verification]].
+- **Three-tier compress validation** — structural seek check, end-to-end FLAC integrity, and a sample-count round-trip against the source `.lds`. On PASS, writes a `.ldf.validated` sidecar — the gate before you delete an original RF master. See [[Compress Validation]].
+- **Automatic content hashing** — every pipeline output's SHA-256 is recorded in a per-project `_validation.log` and dropped next to the file as a portable `.sha256` sidecar (`sha256sum -c` compatible). The matrix surfaces `HASHING`, `VALIDATED`, `TOUCHED`, `CHANGED`, `INVALID` states per step so file changes are spotted immediately, and a `check N` re-hash self-heals a benign `TOUCHED` (mtime-bumped copy roundtrip) back to `VALIDATED`. See [[Checksums and Verification]].
 - **Non-destructive archive staging** — one command (`stage N`) moves intermediate files into a subfolder, leaving only the archive set at the top level. Reversible via `unstage N`. See [[Workflow Control Centre]].
 - **Batch and auto-queuing of pipeline jobs** — queue every decode, compress, export and final-mux you have, walk away. The scheduler runs them in the right order with hardware-aware concurrency.
 - **CPU-aware scheduling** — concurrent VHS-Decode jobs are pinned to disjoint L3 cache groups (CCDs on AMD, P/E clusters on Intel) so they don't fight for cache. Other CPU-heavy jobs are dynamically kept off the decode cores. See [[Prioritisation and Queuing]].
@@ -40,7 +40,7 @@ The validation pipeline is the heart of it. A three-tier compress check (always-
 3. **Process** — menu option 2 opens the Workflow Control Centre.
 4. **Per-project flags** — press `X` on a project to set decode / export options (optional).
 5. **Run the steps** — type `1D` (decode), `1M` (compress), `1E` (export), `1A` (align), `1F` (final), or just queue them all and walk away.
-6. **Validate** — `1mv` runs the full `.ldf` round-trip check; on PASS a `.ldf.verified` sidecar is written next to the master.
+6. **Validate** — `1mv` runs the full `.ldf` round-trip check; on PASS a `.ldf.validated` sidecar is written next to the master.
 
 The Workflow Control Centre handles the order automatically — you can queue everything at once and the scheduler resolves dependencies and concurrency limits as jobs progress.
 

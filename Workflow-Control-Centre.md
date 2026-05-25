@@ -49,10 +49,11 @@ Each cell shows one of the following. Cells with a live progress bar **colour th
 | PROCESSING | `XX.X%` (with bar) | **blue** | The step itself is running. Cell shows live percent, MB/s or fps, and ETA. No prefix — the column name already identifies the work. |
 | COMPLETE | `OK` | green | Step finished successfully; no hash recorded yet. |
 | VALIDATED | `VAL` | bright green | Step complete **and** its hash matches the recorded value — file hasn't changed since hashing. |
-| HASHING | `HASH` | bright cyan, flashing | A checksum job is computing the hash for this step's outputs. Transient — flips to `VAL` (or `STALE`/`INVALID`) when done. |
+| HASHING | `HASH` | bright cyan, flashing | A checksum job is computing the hash for this step's outputs. Transient — flips to `VAL` (or `TOUCHED`/`CHANGED`/`INVALID`) when done. |
 | VERIFYING | `VFY XX.X%` (with bar) | **bright yellow** | An `Nmv` Tier 3 round-trip validation **or** the post-compress Tier 2 FLAC integrity job is running. Shown only on the Compress column. The `VFY` prefix flags this as a post-step phase, not the compress itself. |
-| STALE | `STALE` | yellow | A hash was recorded earlier but the file's size or mtime has changed since — re-hash or verify before relying on it. |
-| INVALID | `INVALID` | bold red | An explicit `verify` re-hashed the file and the new hash disagrees with the recorded one — file may be corrupt. |
+| TOUCHED | `TOUCHED` | yellow | A hash was recorded earlier; the file's size still matches but its **mtime** has changed. Content almost certainly fine — Finder, SMB, or `rsync` without `-t` are common causes. Run `check N` to confirm and self-heal back to `VAL`. |
+| CHANGED | `CHANGED` | orange | A hash was recorded earlier and the file's **size** has changed. Content has definitely changed — investigate before trusting the file. |
+| INVALID | `INVALID` | bold red | An explicit `check` re-hashed the file and the new hash disagrees with the recorded one — file may be corrupt. |
 | FAILED | `FAIL` | red | The job for this step's most-recent run failed. Check the job line for the error message. |
 | VIDEO_ONLY | `VIDEO_ONLY` | orange | The project has no audio capture; only video steps will run. |
 | ARCHIVED | `ARCH` | bright magenta | Project has been staged for archive (a `<basename>.intermediate/` subfolder exists). All steps display ARCHIVED until you `unstage N`. |
@@ -108,17 +109,17 @@ These operate on a whole project rather than one step.
 
 | Command | Action |
 |---|---|
-| `1mv` | Run a Tier 3 `.ldf` round-trip validation for project 1 — the manual `.ldf`-vs-`.lds` sample-count check. On PASS, writes a `<basename>.ldf.verified` sidecar, which is the gate for safely deleting the source `.lds`. See [[Compress Validation]]. |
-| `hash 1` | Hash any of project 1's tracked files that don't yet have a recorded hash in `<basename>_validation.log`. |
-| `verify 1` | Re-hash project 1's tracked files and compare against the recorded values. Flips matrix cells to `VAL`, `STALE`, or `INVALID`. See [[Checksums and Verification]]. |
-| `stage 1` | Move project 1's intermediate files (`.lds`, `.tbc`, `_chroma.tbc`, `.tbc.json`, decode `.log`, `_ffv1.mkv`, `_aligned.flac`, align watchdog log) into a `<basename>.intermediate/` subfolder. Matrix row flips to `ARCH`. **Refuses unless `.ldf.verified` exists.** Reversible via `unstage`. |
+| `1mv` | Run a Tier 3 `.ldf` round-trip validation for project 1 — the manual `.ldf`-vs-`.lds` sample-count check. On PASS, writes a `<basename>.ldf.validated` sidecar, which is the gate for safely deleting the source `.lds`. See [[Compress Validation]]. |
+| `hash 1` | Hash any of project 1's tracked files that don't yet have a recorded hash in `<basename>_validation.log`. Also writes a portable `<file>.sha256` sidecar next to each hashed file. |
+| `check 1` | Re-hash project 1's tracked files and compare against the recorded values. Matches refresh the recorded identity (clearing `TOUCHED`); mismatches flip matrix cells to `INVALID`. (`verify 1` is accepted as a backwards-compatible alias.) See [[Checksums and Verification]]. |
+| `stage 1` | Move project 1's intermediate files (`.lds`, `.tbc`, `_chroma.tbc`, `.tbc.json`, decode `.log`, `_ffv1.mkv`, `_aligned.flac`, align watchdog log) into a `<basename>.intermediate/` subfolder. Matrix row flips to `ARCH`. **Refuses unless `.ldf.validated` exists.** Reversible via `unstage`. |
 | `unstage 1` | Move project 1's intermediate files back to the top level and remove the (now-empty) `.intermediate/` subfolder. |
 
 ### Re-run, stop, clean
 
 | Command | Action |
 |---|---|
-| `force 2d` | Force-overwrite + re-run a step (here: decode for project 2). Required to re-run any step in `COMPLETE`/`VAL`/`STALE`/`INVALID`/`HASH`. For decode specifically, also synchronously deletes existing `.tbc` / `_chroma.tbc` / `.tbc.json` / decode `.log` before queuing so the matrix doesn't briefly mis-read the leftover as `COMPLETE`. Other steps don't yet pre-delete. |
+| `force 2d` | Force-overwrite + re-run a step (here: decode for project 2). Required to re-run any step in `COMPLETE`/`VAL`/`TOUCHED`/`CHANGED`/`INVALID`/`HASH`. For decode specifically, also synchronously deletes existing `.tbc` / `_chroma.tbc` / `.tbc.json` / decode `.log` before queuing so the matrix doesn't briefly mis-read the leftover as `COMPLETE`. Other steps don't yet pre-delete. |
 | `stop 1e` | Stop one project+step job — cancels if queued, terminates if running. |
 | `stop all` | Stop everything immediately (terminate running + cancel queued). |
 | `cancel queue` | Cancel all queued jobs but let currently-running ones finish. |
@@ -203,7 +204,7 @@ CAPTURE (video, .lds + .json)
             └── EXPORT (_ffv1.mkv)
                     └── FINAL (_final.mkv) ← also requires ALIGN if audio exists
     └── COMPRESS (.ldf)
-            └── (optional Nmv → .ldf.verified, then `stage N` to archive)
+            └── (optional Nmv → .ldf.validated, then `stage N` to archive)
 
 CAPTURE (audio, .flac)
     └── ALIGN (_aligned.flac) ─────────────────┘
@@ -226,7 +227,7 @@ CAPTURE (audio, .flac)
 1E         # export .tbc → _ffv1.mkv
 1A         # align audio (if audio capture exists)
 1F         # final mux
-1mv        # validate the .ldf round-trip → writes .ldf.verified
+1mv        # validate the .ldf round-trip → writes .ldf.validated
 stage 1    # move intermediates aside, ready to archive
 ```
 
@@ -250,7 +251,7 @@ force 1d   # force-overwrite outputs and re-run decode for project 1
 
 ```
 1mv                                  # confirm round-trip on the .ldf
-# … wait for ✓ Validate PASS + Sidecar: Project.ldf.verified
+# … wait for ✓ Validate PASS + Sidecar: Project.ldf.validated
 stage 1                              # move .lds + intermediates into Project.intermediate/
 # … verify the archive set looks right in the top-level directory
 rm -rf "Project.intermediate"        # when you trust the move; outside the WCC
@@ -259,9 +260,10 @@ rm -rf "Project.intermediate"        # when you trust the move; outside the WCC
 ## Tips
 
 - **Test first** — use [[Segment Mode]] (page 5 of the flags dialog) to decode a 2-minute segment before committing to a full decode.
-- **Watch the colours** — the four "post-completion" states say very different things: green `COMPLETE` = file exists but no hash; bright green `VALIDATED` = hash matches; yellow `STALE` = file changed since hash; red `INVALID` = hash mismatch. Treat anything other than VALIDATED with suspicion before deleting masters.
+- **Watch the colours** — the five "post-completion" states say very different things: green `COMPLETE` = file exists but no hash; bright green `VALIDATED` = hash matches; yellow `TOUCHED` = mtime bumped, content probably fine (run `check N` to confirm and self-heal); orange `CHANGED` = file size differs, content has definitely changed; red `INVALID` = a re-check found a hash mismatch. Treat anything other than VALIDATED with suspicion before deleting masters.
 - **`force` deletes first** — running `force 2d` deletes existing decode outputs before queuing, so the matrix doesn't briefly mis-read leftover files as `COMPLETE`. The same isn't (yet) true of other steps; check the cell goes through `PROCESSING` not straight to `COMPLETE` if in doubt.
-- **`Nmv` is the gate** — never delete a `.lds` without first running `Nmv` and seeing a `.ldf.verified` sidecar appear. The wiki page [[Compress Validation]] explains why.
+- **`Nmv` is the gate** — never delete a `.lds` without first running `Nmv` and seeing a `.ldf.validated` sidecar appear. The wiki page [[Compress Validation]] explains why.
+- **`.sha256` sidecars are portable** — every hashed file gets a `<file>.sha256` companion in `sha256sum -c` format. Anyone with stock `sha256sum` / `shasum` / `Get-FileHash` can verify the file without this toolkit.
 - **`stage` is reversible** — it moves, doesn't delete. You can `unstage` at any time. Only `rm -rf` the `.intermediate/` directory when you're satisfied.
 
 ## Related pages
@@ -270,7 +272,7 @@ rm -rf "Project.intermediate"        # when you trust the move; outside the WCC
 - [[Project Flags]] — full details on the per-project flag dialog
 - [[Segment Mode]] — testing partial decodes
 - [[Audio Synchronisation]] — the alignment step in depth
-- [[Compress Validation]] — Tier 1/2/3 validation, `.ldf.verified`, and `Nmv`
-- [[Checksums and Verification]] — auto-checksum, `hash N`, `verify N`
+- [[Compress Validation]] — Tier 1/2/3 validation, `.ldf.validated`, and `Nmv`
+- [[Checksums and Verification]] — auto-checksum, `hash N`, `check N`, `.sha256` sidecars
 - [[Prioritisation and Queuing]] — concurrent-job cap, CPU pinning, storage-aware rules
 - [[Progress Reporting]] — how percent / rate / ETA are computed per step

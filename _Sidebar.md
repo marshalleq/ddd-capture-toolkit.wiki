@@ -40,7 +40,7 @@
 * `1X` - Project settings
 * `1mv` - Validate compressed master (Tier 3)
 * `hash 1` - Hash files lacking a recorded hash
-* `verify 1` - Re-hash and compare to log
+* `check 1` - Re-hash and compare to log
 
 **Key Features:**
 * PAL/NTSC auto-detect

@@ -1,8 +1,8 @@
 # Checksums and Verification
 
-The toolkit can automatically fingerprint every capture and processed output with a SHA-256 hash, store these in a per-project log, and surface tamper / corruption detection in the Workflow Control Centre. This page explains when hashes are created, what the WCC's new status states mean, and how to verify files later.
+The toolkit automatically fingerprints every capture and processed output with a SHA-256 hash, stores these in a per-project log, and writes a portable `<file>.sha256` sidecar next to each hashed file. The Workflow Control Centre surfaces tamper / corruption detection on every refresh.
 
-See also [[Compress Validation]] for the three-tier compress validation system; checksums are an additional safety layer that work alongside it.
+See also [[Compress Validation]] for the three-tier compress validation system; checksums are an additional safety layer that works alongside it.
 
 ## Why hash every file?
 
@@ -12,6 +12,21 @@ A SHA-256 hash recorded at the time of creation gives you a permanent fingerprin
 
 - **"Has this file been modified since I trusted it?"** — quickly answered by comparing file size and mtime to the recorded values (no re-hashing needed)
 - **"Is this file still bit-for-bit what I believed it to be?"** — answered by re-hashing and comparing (slow but definitive)
+
+## Two complementary records
+
+Every hash event produces **two** records:
+
+1. **`<basename>_validation.log`** — one per project, append-only plain text. The authoritative history: every hash, every check, every Tier 1/2/3 validation, with size + mtime + SHA-256 for each file.
+2. **`<file>.sha256` sidecar** — one per hashed file, in standard `sha256sum -c` format. A portable snapshot anyone can verify without the toolkit:
+
+   ```bash
+   sha256sum -c "My Tape.ldf.sha256"   # Linux
+   shasum -a 256 -c "My Tape.ldf.sha256"  # macOS
+   Get-FileHash -Algorithm SHA256 "My Tape.ldf"  # Windows (manual compare)
+   ```
+
+   The sidecars are refreshed every time a hash is recorded or confirmed, so they always reflect the latest known-good state.
 
 ## When hashes get created
 
@@ -25,22 +40,22 @@ Capture complete — 3 file(s), total 422.1 GB ready for hash.
 Starting hash compute in 5… (press any key to cancel)
 ```
 
-If you don't press a key, the toolkit hashes the three originals (`.lds`, `.flac`, `.json`) sequentially with a progress bar, and writes the result to `<project>_validation.log`. If you press any key during the countdown, hashing is skipped (a `CANCELLED` entry is still logged so you have a record of the skip).
+If you don't press a key, the toolkit hashes the three originals (`.lds`, `.flac`, `.json`) sequentially with a progress bar, writes the result to `<project>_validation.log`, and drops a `<file>.sha256` next to each. If you press any key during the countdown, hashing is skipped (a `CANCELLED` entry is still logged so you have a record of the skip).
 
 This is the **only** inline hashing the toolkit does. Everything else flows through the background job queue.
 
 ### After each validated step (compress / align / export / final-mux)
 
-Each pipeline step has its own validation. When a step's validation passes (e.g. the compress step's Tier 1 + Tier 2 checks), the toolkit automatically enqueues a `checksum` job to hash that step's output. The job runs in the background; the WCC matrix shows `HASHING` (flashing) in the relevant column while it runs, and `VALIDATED` (green) when it completes.
+Each pipeline step has its own validation. When a step's validation passes (e.g. the compress step's Tier 1 + Tier 2 checks), the toolkit automatically enqueues a `checksum` job to hash that step's output. The job runs in the background; the WCC matrix shows `HASHING` (flashing) in the relevant column while it runs, and `Validated` (green) when it completes. The portable `.sha256` sidecar is written alongside the log entry.
 
-Hashes for derived outputs are only created **after the validation has passed**, ensuring you never record a hash for a known-bad file. If validation fails, the step is marked `FAILED` and no hash is recorded.
+Hashes for derived outputs are only created **after the validation has passed**, ensuring you never record a hash for a known-bad file. If validation fails, the step is marked `Failed` and no hash is recorded.
 
 ### Retrospectively (existing projects)
 
-For projects that were captured/processed before the auto-checksum feature existed, the WCC has two commands:
+For projects captured/processed before the auto-checksum feature existed, the WCC has two commands:
 
-- **`hash N`** — for project N, hash any tracked files that don't yet have a recorded hash. Skips files that are already validated; appends new entries to the log.
-- **`verify N`** — re-hash all of project N's tracked files and compare to recorded hashes. Records `PASS` or `INVALID` entries depending on whether the hashes still match.
+- **`hash N`** — for project N, hash any tracked files that don't yet have a recorded hash. Skips files that already have one; appends new entries to the log and writes their `.sha256` sidecars.
+- **`check N`** — re-hash all of project N's tracked files and compare to recorded hashes. On match the recorded identity is refreshed (so any `Touched` state self-heals); on mismatch the matrix flips to `INVALID`. (`verify N` is accepted as a backwards-compatible alias.)
 
 Both queue background jobs and surface results in the WCC matrix.
 
@@ -56,28 +71,33 @@ For each project step (capture, decode, compress, export, align, final), the WCC
 | `Failed` | Last attempt failed | red |
 | `Complete` | File exists, no hash recorded | green |
 | **`Hashing…`** | Checksum job actively running for this step's outputs | bright cyan, **flashing 1 Hz** |
-| **`Validated`** | Hash recorded, file's size+mtime still match what was recorded | bright green |
-| **`Stale`** | Hash recorded, but file's size or mtime has changed | yellow |
-| **`INVALID`** | Explicit verify revealed a hash mismatch | bold red |
+| **`Validated`** | Hash recorded; size + mtime still match the recorded values | bright green |
+| **`Touched`** | Size still matches; **mtime differs**. Content almost certainly fine — common after a copy roundtrip that didn't preserve mtime (Finder, SMB, `rsync` without `-t`). Run `check N` to confirm and self-heal. | yellow |
+| **`Changed`** | **Size differs** from the recorded value. Content has definitely changed — investigate before doing anything else. | orange |
+| **`INVALID`** | A `check` run already re-hashed the file and the hash did not match. Treat as a corruption alert. | bold red |
 
-`Stale` means *something has changed since the hash was recorded* — could be benign (you legitimately replaced the file and need to re-hash) or a warning sign (unexpected modification). Use `verify N` to re-hash and confirm.
-
-`INVALID` means a `verify` operation already found a mismatch — treat this as an alert that the file may be corrupt.
+`Touched` and `Changed` tell you *what kind of change happened* — and therefore how worried to be — without having to re-hash anything. A copy roundtrip that bumped only the mtime shows `Touched` (safe to re-check); a file that's grown or shrunk shows `Changed` (something is wrong).
 
 ### The cheap-check trick
 
-The WCC determines `VALIDATED` vs `STALE` **without re-hashing the file**. When a hash is recorded, the file's size and mtime are recorded alongside it. The matrix status check is just:
+The WCC determines `Validated` / `Touched` / `Changed` **without re-hashing the file**. When a hash is recorded, the file's size and mtime are recorded alongside it. The matrix status check is just:
 
 1. Read the project's validation log (small text file)
 2. `stat()` each tracked file (microseconds)
-3. If size+mtime match the recorded values → `VALIDATED`
-4. If they don't → `STALE`
+3. Compare size + mtime to the recorded values:
+   - both match → `Validated`
+   - size matches, mtime differs → `Touched`
+   - size differs → `Changed`
 
-This is fast enough to run on every WCC refresh (4 Hz). Real hash verification happens only when you explicitly run `verify N`.
+This is fast enough to run on every WCC refresh (4 Hz). Real hash verification happens only when you explicitly run `check N`.
+
+### Self-heal on a successful check
+
+When `check N` re-hashes a `Touched` file and the hash still matches, the toolkit appends a fresh identity record (with the current size + mtime) and refreshes the `.sha256` sidecar. The matrix cell drops back to `Validated` on the next refresh. This means a Finder/SMB roundtrip that bumped mtimes can be cleaned up with a single `check` — no need to manually re-hash or edit any logs.
 
 ## The validation log
 
-Every project has a single `<basename>_validation.log` file alongside its captures. It's an append-only plain text log — each event (capture-time hash, post-step hash, verify pass/fail, full Tier 3 validation) adds a section.
+Every project has a single `<basename>_validation.log` file alongside its captures. It's an append-only plain text log — each event (capture-time hash, post-step hash, check pass/fail, full Tier 3 validation) adds a section.
 
 Example excerpt:
 
@@ -100,24 +120,65 @@ Example excerpt:
     .ldf       290,430,751,776 bytes  mtime 2026-05-22T16:51:30  a1b2c3...  (87s)
           /mnt/.../Australia Trip.ldf
 
-[2026-05-23T09:00:00] Verify: re-hash + compare to log  →  PASS — all hashes match prior record
+[2026-05-23T09:00:00] Check: re-hash + compare to log  →  PASS — all hashes match prior record
   total elapsed:  178s
 
     .lds      MATCH    abc123...
     .flac     MATCH    def456...
     .json     MATCH    789abc...
     .ldf      MATCH    a1b2c3...
+
+[2026-05-23T09:03:00] Check: identity refresh (post-MATCH self-heal)  →  DONE
+
+  File identity + checksums (SHA-256):
+    .lds       453,144,739,840 bytes  mtime 2026-05-23T08:30:00  abc123...
+    .flac        2,572,924,105 bytes  mtime 2026-05-23T08:30:00  def456...
+    …
 ```
+
+The "identity refresh" block is what self-heals a `Touched` state — by re-recording the current mtime alongside the same hash, future cheap-checks see the file as `Validated` again.
+
+## Portable `.sha256` sidecars
+
+Each hashed file gets a `<filename>.sha256` companion in the standard `sha256sum -c` format:
+
+```
+b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9 *My Tape.ldf
+```
+
+The leading `*` marks binary mode (which is what we always use). Both `sha256sum` and `shasum` accept this format.
+
+Verifying without the toolkit:
+
+```bash
+cd /path/to/captures
+sha256sum -c "My Tape.ldf.sha256"
+# My Tape.ldf: OK
+```
+
+The sidecars are refreshed every time the toolkit records or confirms a hash — including after `check N` matches on a `Touched` file. If you delete a file, its `.sha256` becomes meaningless; you can delete it too.
+
+## Vocabulary
+
+Several similar-looking words mean distinct things in the toolkit:
+
+| Term | Meaning |
+|---|---|
+| **validate** | Tier 1/2/3 `.ldf` validation. Does the compressed master decode to the same number of samples as the source `.lds`? The `1mv` command and the `.ldf.validated` sidecar live in this vocabulary. See [[Compress Validation]]. |
+| **check** | Re-compute SHA-256 of recorded files and compare to the log. The `check N` command lives here. Confirms files haven't been silently modified or corrupted. |
+| **hash** | Record a new SHA-256. The `hash N` command lives here. Only fills in gaps for files that have never been hashed. |
+| **`Validated` state** | The matrix's term for "this file's recorded identity still matches what's on disk." Not the same as `validate` (Tier 3) — every file step uses `Validated` for its own hash state. |
+| **`Verifying` state** | The matrix's term for "a Tier 2 or Tier 3 `.ldf` validation is currently running for this row." Appears only in the `Compress` column. |
 
 ## Manual commands reference
 
 | Command | What it does |
 |---|---|
 | `hash 1` | Queue checksum job(s) for any of project 1's files lacking a hash. Skips files already validated. |
-| `verify 1` | Re-hash all of project 1's tracked files and compare to recorded hashes. Logs PASS or INVALID. |
-| `1mv` | Tier 3 full validation: decode the entire `.ldf`, count samples, compare to expected from `.lds` size. Records full checksums of all 3 originals + the `.ldf`. |
+| `check 1` | Re-hash all of project 1's tracked files and compare to recorded hashes. Logs MATCH or MISMATCH; clears `Touched` on MATCH; flips matrix to `INVALID` on MISMATCH. (`verify 1` works as a legacy alias.) |
+| `1mv` | Tier 3 full validation: decode the entire `.ldf`, count samples, compare to expected from `.lds` size. Records full checksums of all 3 originals + the `.ldf`. Writes a `.ldf.validated` sidecar on PASS. |
 
-`1mv` is the most thorough check; `verify N` is faster (just hash compare); `hash N` is a one-time fill-in for existing data.
+`1mv` is the most thorough check; `check N` is faster (just hash compare); `hash N` is a one-time fill-in for existing data.
 
 ## Configuration
 
@@ -127,7 +188,7 @@ A global toggle controls automatic hashing:
 Main menu → 2 (VHS-Decode) → 3 (Performance Settings) → 5 (Toggle Auto-checksum)
 ```
 
-Default: **on**. When off, no automatic hashing happens — you can still manually hash via `hash N` / `verify N` at any time.
+Default: **on**. When off, no automatic hashing happens — you can still manually hash via `hash N` / `check N` at any time.
 
 The setting lives in `config/config.json` under `performance_settings.auto_checksum`.
 
@@ -149,13 +210,14 @@ On spinning HDD storage these times are 5–10× longer. If you're capturing to 
 
 ## Practical workflow
 
-1. **Capture** → 5 s cancel window → 3 originals hashed automatically (or skipped if cancelled).
-2. **Compress** → after Tier 2 validation passes → `.ldf` hashed automatically. Matrix shows `Hashing…` → `Validated`.
-3. **Decode / Export / Align / Final-mux** → each step's outputs hashed after success. Same `Hashing…` → `Validated` flow.
-4. **Before deleting the source `.lds`** → run `1mv` for the definitive full validation; the log records all checksums together as the "I trust this master" snapshot.
-5. **Periodic re-check** (optional, e.g. before migration / once a year) → run `verify N` to confirm nothing has changed.
+1. **Capture** → 5 s cancel window → 3 originals hashed automatically; `.sha256` sidecars written.
+2. **Compress** → after Tier 2 validation passes → `.ldf` hashed automatically. Matrix shows `Hashing…` → `Validated`. `.ldf.sha256` sidecar written.
+3. **Decode / Export / Align / Final-mux** → each step's outputs hashed after success. Same `Hashing…` → `Validated` flow, same sidecar treatment.
+4. **Before deleting the source `.lds`** → run `1mv` for the definitive full validation; the log records all checksums together as the "I trust this master" snapshot, and a `.ldf.validated` sidecar appears.
+5. **After moving / copying archives** → if files come back `Touched`, run `check N` to confirm and self-heal. If they come back `Changed`, investigate before trusting them.
+6. **Periodic re-check** (optional, e.g. before migration / once a year) → run `check N` to confirm nothing has changed.
 
-If `verify N` ever reports `INVALID`, the validation log records exactly which file mismatched. Don't delete anything until you've understood why.
+If `check N` ever reports `INVALID`, the validation log records exactly which file mismatched. Don't delete anything until you've understood why.
 
 ## Related
 
