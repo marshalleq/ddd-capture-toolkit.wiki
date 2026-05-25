@@ -55,7 +55,8 @@ Hashes for derived outputs are only created **after the validation has passed**,
 For projects captured/processed before the auto-checksum feature existed, the WCC has two commands:
 
 - **`hash N`** — for project N, hash any tracked files that don't yet have a recorded hash. Skips files that already have one; appends new entries to the log and writes their `.sha256` sidecars.
-- **`check N`** — re-hash all of project N's tracked files and compare to recorded hashes. On match the recorded identity is refreshed (so any `Touched` state self-heals); on mismatch the matrix flips to `INVALID`. (`verify N` is accepted as a backwards-compatible alias.)
+- **`check N`** — re-hash project N's `Touched` / `Changed` / `INVALID` files and compare to recorded hashes. Files already in `Validated` state are skipped, since the cheap size + mtime check has already confirmed they haven't been disturbed and re-hashing them would waste minutes-to-hours of I/O on a big project. On match the recorded identity is refreshed (so `Touched` self-heals to `Validated`); on mismatch the matrix flips to `INVALID`. (`verify N` is accepted as a backwards-compatible alias.)
+- **`check N --all`** — same as `check N` but forces a full re-hash of every tracked file regardless of state. Use for an annual archive integrity sweep or before a big move.
 
 Both queue background jobs and surface results in the WCC matrix.
 
@@ -94,6 +95,38 @@ This is fast enough to run on every WCC refresh (4 Hz). Real hash verification h
 ### Self-heal on a successful check
 
 When `check N` re-hashes a `Touched` file and the hash still matches, the toolkit appends a fresh identity record (with the current size + mtime) and refreshes the `.sha256` sidecar. The matrix cell drops back to `Validated` on the next refresh. This means a Finder/SMB roundtrip that bumped mtimes can be cleaned up with a single `check` — no need to manually re-hash or edit any logs.
+
+## What should I actually do about a `Touched` row?
+
+Short answer: **it's optional, and `check N` is cheap.**
+
+`Touched` is an *information* signal, not an alert. The toolkit is saying "the file size still matches what I recorded, but its mtime has been bumped — that's not proof of corruption, just a one-less-proof-point situation." A content modification that perfectly preserved the recorded byte count is vanishingly unlikely without intent, so for everyday-level archival assurance the row can be left alone. If you want to convert "almost certainly fine" into "confirmed fine," run `check N` — and the toolkit will only re-hash the files that actually need it.
+
+By default, `check N` skips files that are already `Validated` and only re-hashes the `Touched` / `Changed` / `INVALID` ones. For the common case where one small sidecar (e.g. `.json`) got touched by a copy operation, that means a sub-second check, not a multi-minute one. Pass `check N --all` if you want a thorough re-verify of every tracked file (e.g. an annual integrity sweep).
+
+### Re-check cost
+
+Re-checking just streams the bytes through SHA-256 — it does **not** decode, re-encode, or run any pipeline step. Approximate times on NVMe storage for a 2.5-hour tape's worth of files:
+
+| Files re-checked | Size | Hash time |
+|---|---|---|
+| Only the `.json` metadata | ~700 B | instant |
+| Only the `.flac` audio | ~2.5 GB | ~5 s |
+| Only the `_aligned.flac` | similar | ~5 s |
+| Only the `.ldf` compressed master | ~270 GB | ~90 s |
+| Only the `.lds` raw RF | ~400 GB | ~2 min |
+| Full project, all originals + intermediates | ~700 GB | ~3–4 min |
+
+For comparison: a compress (`1M`) takes ~45 minutes on the same tape, and a Tier 3 `.ldf` validation (`1mv`) takes about the same. Re-check is orders of magnitude cheaper.
+
+### Rule of thumb
+
+- **One small sidecar `Touched`** (e.g. `.json` after a Finder copy) — ignore it, or run `check N` for a sub-second clear.
+- **A big payload file `Touched`** (`.lds` / `.ldf` / `_final.mkv`) — run `check N`; the ~90 s–2 min spent is worth knowing the file is still bit-for-bit what you recorded.
+- **`Changed`** — investigate first, don't just clear it. Size mismatch means something actually wrote different bytes; the question is *what* and *why*.
+- **`INVALID`** — treat as a corruption alert. The validation log records which file mismatched.
+
+If `check N` keeps reporting `Touched` despite a successful clear, the file is being modified between checks — figure out what's writing to it (a sync agent, an indexer, a media tool re-tagging metadata) before deciding whether to keep the file.
 
 ## The validation log
 
@@ -175,10 +208,11 @@ Several similar-looking words mean distinct things in the toolkit:
 | Command | What it does |
 |---|---|
 | `hash 1` | Queue checksum job(s) for any of project 1's files lacking a hash. Skips files already validated. |
-| `check 1` | Re-hash all of project 1's tracked files and compare to recorded hashes. Logs MATCH or MISMATCH; clears `Touched` on MATCH; flips matrix to `INVALID` on MISMATCH. (`verify 1` works as a legacy alias.) |
+| `check 1` | Re-hash project 1's `Touched` / `Changed` / `INVALID` files and compare to recorded hashes. Skips files already `Validated` (the cheap state check already confirms those). Logs MATCH or MISMATCH; clears `Touched` on MATCH; flips matrix to `INVALID` on MISMATCH. (`verify 1` works as a legacy alias.) |
+| `check 1 --all` | Same as `check 1` but re-hashes **every** tracked file regardless of state — the thorough archive sweep. |
 | `1mv` | Tier 3 full validation: decode the entire `.ldf`, count samples, compare to expected from `.lds` size. Records full checksums of all 3 originals + the `.ldf`. Writes a `.ldf.validated` sidecar on PASS. |
 
-`1mv` is the most thorough check; `check N` is faster (just hash compare); `hash N` is a one-time fill-in for existing data.
+`1mv` is the most thorough check; `check N` is faster (just hash compare on the files that need it); `check N --all` is the full-project hash sweep; `hash N` is a one-time fill-in for existing data.
 
 ## Configuration
 

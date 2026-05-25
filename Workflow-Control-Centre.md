@@ -111,7 +111,7 @@ These operate on a whole project rather than one step.
 |---|---|
 | `1mv` | Run a Tier 3 `.ldf` round-trip validation for project 1 — the manual `.ldf`-vs-`.lds` sample-count check. On PASS, writes a `<basename>.ldf.validated` sidecar, which is the gate for safely deleting the source `.lds`. See [[Compress Validation]]. |
 | `hash 1` | Hash any of project 1's tracked files that don't yet have a recorded hash in `<basename>_validation.log`. Also writes a portable `<file>.sha256` sidecar next to each hashed file. |
-| `check 1` | Re-hash project 1's tracked files and compare against the recorded values. Matches refresh the recorded identity (clearing `TOUCHED`); mismatches flip matrix cells to `INVALID`. (`verify 1` is accepted as a backwards-compatible alias.) See [[Checksums and Verification]]. |
+| `check 1` | Re-hash project 1's `TOUCHED` / `CHANGED` / `INVALID` files and compare against the recorded values. Skips files already `VAL` (the cheap state check has already confirmed those). Matches refresh the recorded identity (clearing `TOUCHED`); mismatches flip matrix cells to `INVALID`. (`verify 1` is accepted as a backwards-compatible alias.) Append `--all` (`check 1 --all`) to force a full re-hash. See [[Checksums and Verification]]. |
 | `stage 1` | Move project 1's intermediate files (`.lds`, `.tbc`, `_chroma.tbc`, `.tbc.json`, decode `.log`, `_ffv1.mkv`, `_aligned.flac`, align watchdog log) into a `<basename>.intermediate/` subfolder. Matrix row flips to `ARCH`. **Refuses unless `.ldf.validated` exists.** Reversible via `unstage`. |
 | `unstage 1` | Move project 1's intermediate files back to the top level and remove the (now-empty) `.intermediate/` subfolder. |
 
