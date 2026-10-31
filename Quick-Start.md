@@ -76,6 +76,14 @@ A failed job says why on its row in the matrix. The common ones:
 
 - **"tape-decode not found"**: run `./setup.sh`.
 - **"will not decode over an earlier decode's files"**: delete the old `.tbc` files for that project, then decode again.
-- **"tape-decode reads FLAC captures"**: the capture is not FLAC; set `decoder_backend` to `vhs-decode`.
+- **"tape-decode reads FLAC captures"**: the capture is an old `.lds` or `.ldf`. Convert it (see below), or set `decoder_backend` to `vhs-decode`.
+
+## Converting old captures to FLAC
+
+```bash
+python3 convert_to_flac.py Capture.lds
+```
+
+This writes `Capture.ddd.flac` and `Capture.ddd.yaml` beside the original, after checking that the new file decodes to exactly the same samples. It takes `.lds` and `.ldf`, several files at once, and `-o DIR` to write elsewhere. The original is never changed or deleted. More: [[Decoders]].
 
 More: [[Troubleshooting]].

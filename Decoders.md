@@ -59,6 +59,32 @@ is shown on and locked. See [[Project Flags]]. Free-form decode parameters can b
 decoder's spelling and are rewritten for the chosen one. Anything the toolkit does not recognise is passed
 to the decoder unchanged, so the decoder itself accepts or refuses it.
 
+## Converting old captures to FLAC
+
+`tape-decode` reads FLAC only, so an old `.lds` or `.ldf` capture must be converted first:
+
+```bash
+python3 convert_to_flac.py Capture.lds
+```
+
+| Option | Effect |
+|---|---|
+| several files | `python3 convert_to_flac.py A.lds B.ldf` converts each in turn |
+| `-o DIR` | Write the results to `DIR` instead of beside each original |
+| `--level N` | FLAC compression level 0 to 12 (default 8) |
+| `--overwrite` | Replace an existing `.ddd.flac` (it is never replaced otherwise) |
+| `--no-verify` | Skip the check below. Faster, not recommended |
+
+The result is the same kind of file the capture application writes: `Capture.ddd.flac` (mono 16-bit, with
+the real 40 MHz rate in a tag) and a `Capture.ddd.yaml`. Every conversion is checked. A hash of the samples
+as read is compared with a hash of the samples decoded back out of the new file, and the file is only kept
+if they match. The original is never changed or deleted. On an M1 Pro Mac, 10 seconds of capture took about
+20 seconds to convert and check, so an hour of tape is a long job. Run it on a fast machine, or on a few
+files at once in separate terminals.
+
+Because the project name stays the same, `Capture.lds` and `Capture.ddd.flac` are the same project in the
+toolkit. Delete the old file yourself once you are satisfied with the new one.
+
 ## Adding another decoder
 
 Decoders are small classes in `decoder_backends.py` (the command line, progress, output files and refusals),
