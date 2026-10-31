@@ -13,6 +13,31 @@ Before you begin, ensure you have:
 - **Clockgen Lite mod** - Recommended for synchronised audio capture
 - **Linux** - Primary supported platform (macOS and Windows via WSL also work)
 
+### System packages (Linux)
+
+A few programs cannot come from conda, so you install them with your package manager. Setup checks for them at the start and again at the end, and prints the ones that are missing together with the command to run. It never installs anything with `sudo` itself.
+
+| Package | Used for |
+| --- | --- |
+| `sox` | Audio capture. It must be the system build: conda's `sox` has no ALSA driver |
+| `pv` | Progress bars while compressing |
+| `dvdauthor` | Creating calibration DVDs |
+| `genisoimage` (`cdrtools` on Arch and openSUSE) | Creating calibration DVD images |
+
+```bash
+# Fedora / RHEL
+sudo dnf install sox pv dvdauthor genisoimage
+
+# Debian / Ubuntu
+sudo apt install sox pv dvdauthor genisoimage
+
+# Arch
+sudo pacman -S sox pv dvdauthor cdrtools
+
+# macOS (the DVD tools only)
+brew install cdrtools dvdauthor
+```
+
 ## Installation
 
 ### Step 1: Clone the Repository
@@ -101,6 +126,7 @@ Examples:
 #### What setup checks and reports
 
 - **Before it starts:** if your copy of the toolkit is behind its git remote, setup stops and asks you to run `git pull` and then run setup again. (Being offline only gives a warning. `--no-update-check` skips the check.)
+- **System packages:** at the start and the end it lists any of the system packages above that are missing, with the install command for your package manager.
 - **At the end:** setup lists any decode or export tools found *outside* the toolkit environment, such as an old copy in `/usr/bin`, which can hide the environment's own copy. For each one it says how it got there (system package, Homebrew, pip or a manual install) and the command that removes it. Setup never removes anything itself.
 - **Finally:** it runs the dependency check (the same as **System > Check Dependencies** in the main menu) and shows the result.
 
