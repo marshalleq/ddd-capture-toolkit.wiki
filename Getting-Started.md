@@ -1,5 +1,7 @@
 # Getting Started
 
+New here? [[Quick Start]] covers install to first decode on one page. [[Decoders]] explains the two decoders and which one the toolkit uses by default.
+
 This guide walks you through installing and setting up the DDD Capture Toolkit.
 
 ## Prerequisites

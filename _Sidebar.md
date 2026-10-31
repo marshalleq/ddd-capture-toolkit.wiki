@@ -4,7 +4,9 @@
 
 ### Getting Started
 
+* [[Quick Start]]
 * [[Getting Started]]
+* [[Decoders]]
 * [[Pipeline Overview]]
 * [[Workflow Control Centre]]
 

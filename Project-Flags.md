@@ -31,21 +31,32 @@ Projects with any custom flags show `[X]` in the matrix's **Flags** column:
 
 ## Page 1 — Decode flags
 
-`vhs-decode` options. The first three are **on by default for all projects** — you don't need to enable them manually, but you *can* disable them per-project if needed.
+The options of the chosen decoder (see [[Decoders]]); the page title names it. `no_resample` and `ire0_adjust` are **on by default for all projects**. You can turn `ire0_adjust` off per-project. The same list serves both decoders, and the **CLI** columns show how each spells it. A setting the chosen decoder does not have is **greyed out** (`[-]`) and cannot be toggled; one it always applies is shown on and **locked**.
 
-| Flag (config key) | CLI passthrough | Default | Effect |
-|---|---|---|---|
-| `no_resample` | `--no_resample` | **on** | Disable internal resampling. |
-| `recheck_phase` | `--recheck_phase` | **on** | Re-check colour-burst phase on every frame. |
-| `ire0_adjust` | `--ire0_adjust` | **on** | Adjust black level to IRE 0. |
-| `skip_chroma` | `--skip_chroma` | off | Skip chroma decoding entirely. Faster decode for B&W sources. |
-| `non_linear_deemphasis` (NLD) | `--non_linear_deemphasis` | off | Anti-ringing: clip luma overshoots after demodulation. Reduces ringing on sharp edges; can soften luma slightly. |
-| `sub_deemphasis` (SD) | `--sub_deemphasis` | off | Anti-ringing alternative to NLD. Often cleaner chroma side-effects than NLD on consumer 80s sources. Don't enable both. |
-| `high_boost` (float) | `--high_boost N` | off | Luma high-frequency boost multiplier during demod. Off uses the tape-format profile default. `>1` sharpens (more ringing); `<1` softens (less). |
-| `sharpness` (int) | `--sharpness N` | off | Crude post-demod sharpness filter, 0–100. Experiment with low values (10–30) for subtle detail enhancement. |
-| `nodd` | `--nodd` | off | Disable dropout detection. |
+| Flag (config key) | `vhs-decode` | `tape-decode` | Default | Effect |
+|---|---|---|---|---|
+| `no_resample` | `--no_resample` | always on | **on** | Disable internal resampling. |
+| `ire0_adjust` | `--ire0_adjust` | `--ire0-adjust` | **on** | Adjust black level to IRE 0. |
+| `skip_chroma` | `--skip_chroma` | built in | off | Skip chroma decoding entirely. Faster decode for B&W sources. |
+| `non_linear_deemphasis` (NLD) | `--non_linear_deemphasis` | `--nldeemp` | off | Anti-ringing: clip luma overshoots after demodulation. Reduces ringing on sharp edges; can soften luma slightly. |
+| `sub_deemphasis` (SD) | `--sub_deemphasis` | `--subdeemp` | off | Anti-ringing alternative to NLD. Often cleaner chroma side-effects than NLD on consumer 80s sources. Don't enable both. |
+| `high_boost` (float) | `--high_boost N` | `--high-boost N` | off | Luma high-frequency boost multiplier during demod. Off uses the tape-format profile default. `>1` sharpens (more ringing); `<1` softens (less). |
+| `sharpness` (int) | `--sharpness N` | `--sharpness N` | off | Crude post-demod sharpness filter, 0–100. Experiment with low values (10–30) for subtle detail enhancement. |
+| `nodd` | `--nodd` | `--no-dod` | off | Disable dropout detection. |
+| `chroma_trap` | `--chroma_trap` | `--chroma-trap` | off | Apply a chroma trap to the luma path. |
+| `y_comb` | `--y_comb` | `--y-comb` | off | Luma comb filter with the default clamp. |
+| `no_comb` | `--no_comb` | `--no-comb` | off | Disable the chroma comb filter. |
+| `fm_audio_notch` | `--fm_audio_notch` | `--fm-audio-notch` | off | Notch out the FM audio carriers; removes wave-like patterns some decks leave. |
+| `enable_dc_offset` | `--enable_dc_offset` | `--enable-dc-offset` | off | Apply detected RF DC-offset correction. |
+| `disable_phase_correction` | `--disable_phase_correction` | `--disable-phase-correction` | off | Disable chroma phase correction. |
+| `disable_burst_hsync` | `--disable_burst_hsync` | `--disable-burst-hsync` | off | Disable burst-based horizontal sync correction. |
+| `ntscj` | `--ntscj` | `--ntscj` | off | Treat NTSC black level as 0 IRE (Japanese NTSC). |
 
-**Note on field order:** `vhs-decode` does **not** have a `--reverse` flag — field-order correction happens at export time only. See [Field-order reversal](#field-order-reversal) below.
+Settings with a number (`high_boost`, `sharpness`) cannot be entered on this screen. Set their values in `config/project_flags.json`.
+
+**Free-form parameters** for a decode (the "additional parameters" field) can be written in either decoder's spelling; the toolkit rewrites the ones it knows for the chosen decoder, reports one the decoder lacks, and passes anything else to the decoder unchanged.
+
+**Note on field order:** neither decoder has a `--reverse` flag. Field-order correction happens at export time only. See [Field-order reversal](#field-order-reversal) below.
 
 ## Page 2 — Export flags
 

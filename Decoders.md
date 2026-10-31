@@ -1,0 +1,66 @@
+# Decoders
+
+The toolkit turns an RF capture into `.tbc` files with one of two decoders. You choose which, and the
+toolkit uses exactly that one. If it is missing or cannot read the capture, the job fails with a message
+saying why; the other decoder is never tried in its place.
+
+| Decoder | What it is | Source |
+|---|---|---|
+| `tape-decode` (default) | A Rust port of vhs-decode | [namazso/tape-decode-rs](https://github.com/namazso/tape-decode-rs) |
+| `vhs-decode` | The upstream Python decoder | [oyvindln/vhs-decode](https://github.com/oyvindln/vhs-decode) |
+
+## Choosing
+
+Set `decoder_backend` in `config/config.json`:
+
+```json
+"decoder_backend": "tape-decode"
+```
+
+The value is `tape-decode` or `vhs-decode`. It applies to decode jobs in the queue and to the calibration
+decode. `python3 check_dependencies.py` reports whether the chosen decoder is installed.
+
+## Installing
+
+`./setup.sh` installs both, in both modes. Run it again whenever you update the toolkit.
+
+- **Easy mode** takes the newest `tape-decode` release binary, built for the highest x86-64 level your
+  CPU supports. That release is older than the current source, so it is noticeably slower (about 19 fps
+  against about 35 on the same capture).
+- **Performance mode** fetches the current source and compiles it for your CPU. This is the fast one.
+
+## Speed
+
+One decode on four pinned cores of a Ryzen 9 9950X3D, 26 seconds of PAL (668 frames), from a FLAC capture:
+
+| Decoder | Frames per second | An hour of PAL takes |
+|---|---|---|
+| `tape-decode`, compiled | about 35 | about 45 minutes |
+| `tape-decode`, easy-mode release | about 19 | about 80 minutes |
+| `vhs-decode` v0.4.0 | about 8.6 | about 2.9 hours |
+| `vhs-decode` March 2026 | about 12.3 | about 2 hours |
+
+`tape-decode` stops getting faster at about eight cores. The toolkit gives each decode four, which suits
+it. The same capture exported through `tbc-video-export` from both decoders gave the same frame count and
+the same dropout count, with luma PSNR averaging 45 dB between them. Check a few of your own tapes before
+relying on it for a master: it is a young decoder.
+
+## Differences
+
+| | `tape-decode` | `vhs-decode` |
+|---|---|---|
+| Input | FLAC captures (`.flac`, `.ddd.flac`) | FLAC, `.ldf` and `.lds` |
+| Segment mode | Not available | Available ([[Segment Mode]]) |
+| No resample | Always on | A setting |
+| Progress | Updates every 250 frames | Every frame |
+
+A decode setting the chosen decoder does not have is greyed out on the flags screen; one it always applies
+is shown on and locked. See [[Project Flags]]. Free-form decode parameters can be written in either
+decoder's spelling and are rewritten for the chosen one. Anything the toolkit does not recognise is passed
+to the decoder unchanged, so the decoder itself accepts or refuses it.
+
+## Adding another decoder
+
+Decoders are small classes in `decoder_backends.py` (the command line, progress, output files and refusals),
+and the settings each one understands are listed in `project_flags.py`. A new decoder is one class plus its
+column in that list.
