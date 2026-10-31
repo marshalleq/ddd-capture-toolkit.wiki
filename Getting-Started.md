@@ -65,7 +65,9 @@ git submodule update --init --recursive
 ./setup.sh
 ```
 
-- Uses pre-compiled conda packages and installs vhs-decode and tbc-video-export with pip
+- Uses pre-compiled conda packages
+- Linux: downloads upstream's prebuilt vhs-decode release (the same code Performance mode compiles, currently v0.4.0) and the tbc-video-export AppImage, which bundles the export tools. The vhs-decode on PyPI is not used: it is a release behind (0.3.8.1) and crashes under the NumPy 2 that conda installs
+- macOS and Windows: vhs-decode comes from PyPI (0.3.8.1) with a warning. Use `--performance` there for the current release
 - Approximately 5 minute setup
 - Good performance for most users; recommended for trying the toolkit
 
@@ -95,7 +97,7 @@ To keep a log while you watch the build:
 | `--easy` | Easy mode. This is the default, so the option is optional |
 | `--performance` | Performance mode: compile the tools from source |
 | `--uninstall` | Remove the conda environment. Your projects, captures and configuration are kept |
-| `--vhs-decode-version VERSION` | Which vhs-decode to build (performance mode). The default is the newest release tag. Use `latest` for the newest commit, or a tag such as `v0.4.0` |
+| `--vhs-decode-version VERSION` | Which vhs-decode release to use. The default is the newest release. Give a tag such as `v0.4.0` for a specific one. In Performance mode `latest` builds the newest commit |
 | `--jobs N` | Number of parallel build jobs (performance mode). The default is chosen automatically |
 | `--safe` | Safe optimisations only, without `-march=native` (performance mode). Use it if the build will run on a different CPU |
 | `--force` | Skip confirmation prompts, for scripting |
