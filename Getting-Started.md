@@ -8,6 +8,7 @@ Before you begin, ensure you have:
 
 - **Conda** - Miniconda or Anaconda package manager
 - **Git** - For cloning and managing submodules
+- **Rust (cargo)** - Only for Performance mode, to compile vhs-decode
 - **Domesday Duplicator hardware** - For RF capture
 - **Clockgen Lite mod** - Recommended for synchronised audio capture
 - **Linux** - Primary supported platform (macOS and Windows via WSL also work)
@@ -31,17 +32,17 @@ git submodule update --init --recursive
 
 ### Step 2: Run Setup
 
-The toolkit provides two installation modes:
+`setup.sh` creates the `ddd-capture-toolkit` conda environment and installs the tools into it. It has two installation modes. Run `./setup.sh --help` at any time for the full list of options.
 
-#### Easy Mode (Recommended for most users)
+#### Easy Mode (the default)
 
 ```bash
 ./setup.sh
 ```
 
-- Uses pre-compiled conda packages
+- Uses pre-compiled conda packages and installs vhs-decode and tbc-video-export with pip
 - Approximately 5 minute setup
-- Good performance for most users
+- Good performance for most users; recommended for trying the toolkit
 
 #### Performance Mode
 
@@ -49,26 +50,59 @@ The toolkit provides two installation modes:
 ./setup.sh --performance
 ```
 
-- Compiles from source with CPU-specific optimisations
+- Removes any existing `ddd-capture-toolkit` environment and creates a fresh one
+- Compiles from source with CPU-specific optimisations, in this order: the ld-tools (from `external/ld-decode`), vhs-decode (including its Rust extension), FFmpeg, and the ld-ldf-reader
 - 30-60 minute setup time
-- 10-30% faster processing
+- Typically 10-30% faster processing
 - Recommended for production archival work
+- Needs **git** and a **Rust toolchain (cargo)**. Setup checks for them before it starts. To install Rust: `sudo dnf install rust cargo` (Fedora), `sudo apt install cargo rustc` (Debian/Ubuntu), `sudo pacman -S rust` (Arch), `brew install rust` (macOS), or see [rustup.rs](https://rustup.rs)
 
-#### Additional Setup Options
+To keep a log while you watch the build:
 
 ```bash
-# Specify a particular vhs-decode version
-./setup.sh --performance --vhs-decode-version 0.3.8.1
+./setup.sh --performance 2>&1 | tee setup.log
+```
 
-# Use the latest bleeding-edge version
+#### Setup options
+
+| Option | What it does |
+| --- | --- |
+| `--easy` | Easy mode. This is the default, so the option is optional |
+| `--performance` | Performance mode: compile the tools from source |
+| `--uninstall` | Remove the conda environment. Your projects, captures and configuration are kept |
+| `--vhs-decode-version VERSION` | Which vhs-decode to build (performance mode). The default is the newest release tag. Use `latest` for the newest commit, or a tag such as `v0.4.0` |
+| `--jobs N` | Number of parallel build jobs (performance mode). The default is chosen automatically |
+| `--safe` | Safe optimisations only, without `-march=native` (performance mode). Use it if the build will run on a different CPU |
+| `--force` | Skip confirmation prompts, for scripting |
+| `--no-update-check` | Do not check whether a newer toolkit version is available |
+| `--platform X` | Override platform detection (`linux`, `macos` or `windows`) |
+| `--help` | Show the built-in help |
+
+Examples:
+
+```bash
+# Build a specific vhs-decode release
+./setup.sh --performance --vhs-decode-version v0.4.0
+
+# Build the newest vhs-decode commit
 ./setup.sh --performance --vhs-decode-version latest
 
-# Uninstall the toolkit
+# Performance mode using 4 build jobs
+./setup.sh --performance --jobs 4
+
+# Remove the toolkit (asks first), or without asking
 ./setup.sh --uninstall
+./setup.sh --uninstall --force
 
 # Clean reinstall
-./clean-setup.sh && ./setup.sh
+./setup.sh --uninstall --force && ./setup.sh
 ```
+
+#### What setup checks and reports
+
+- **Before it starts:** if your copy of the toolkit is behind its git remote, setup stops and asks you to run `git pull` and then run setup again. (Being offline only gives a warning. `--no-update-check` skips the check.)
+- **At the end:** setup lists any decode or export tools found *outside* the toolkit environment, such as an old copy in `/usr/bin`, which can hide the environment's own copy. For each one it says how it got there (system package, Homebrew, pip or a manual install) and the command that removes it. Setup never removes anything itself.
+- **Finally:** it runs the dependency check (the same as **System > Check Dependencies** in the main menu) and shows the result.
 
 ### Step 3: Activate and Launch
 
@@ -104,6 +138,8 @@ Verify all dependencies are correctly installed:
 2. Select **Check Dependencies**
 
 This will verify that vhs-decode, tbc-video-export, FFmpeg, and other required tools are available.
+
+It also checks the `ld-*` helper programs: it flags a copy outside the toolkit environment that hides the environment's own, and a copy that cannot start (for example one linked against a version of FFmpeg the system no longer has).
 
 ## Directory Structure
 

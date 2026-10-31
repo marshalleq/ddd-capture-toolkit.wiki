@@ -16,7 +16,7 @@ python3 -c "from rich.layout import Layout; print('OK')"
 
 If this fails, reinstall:
 ```bash
-./clean-setup.sh && ./setup.sh
+./setup.sh --uninstall --force && ./setup.sh
 ```
 
 ### Setup script fails
@@ -32,12 +32,24 @@ If this fails, reinstall:
 conda --version
 
 # Clean and retry
-./clean-setup.sh
+./setup.sh --uninstall --force
 ./setup.sh
 
 # Check disk space
 df -h
 ```
+
+### Setup stops and says a newer version is available
+
+Your copy of the toolkit is behind its git remote. Run `git pull`, then run setup again. (`./setup.sh --no-update-check` skips the check.)
+
+### Performance setup says Rust (cargo) was not found
+
+Performance mode compiles vhs-decode's Rust extension. Install a Rust toolchain, then run setup again: `sudo dnf install rust cargo` (Fedora), `sudo apt install cargo rustc` (Debian/Ubuntu), `sudo pacman -S rust` (Arch), `brew install rust` (macOS), or see [rustup.rs](https://rustup.rs).
+
+### Decode finishes with no frames ("completed without handling any frames")
+
+For a `.ldf` or `.flac` capture this can mean the `ld-ldf-reader` helper cannot start, often an old copy outside the toolkit environment linked against an older FFmpeg. Run **System > Check Dependencies** (or `python3 check_dependencies.py`). It lists each `ld-*` helper and whether it is in the environment and able to start. Remove the stray copy with the tool that installed it (the report shows the command), or rebuild with `./setup.sh --performance`.
 
 ### vhs-decode not found
 
