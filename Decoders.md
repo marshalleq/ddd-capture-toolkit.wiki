@@ -36,7 +36,9 @@ One decode on four pinned cores of a Ryzen 9 9950X3D, 26 seconds of PAL (668 fra
 | Decoder | Frames per second | An hour of PAL takes |
 |---|---|---|
 | `tape-decode`, compiled | about 35 | about 45 minutes |
-| `tape-decode`, easy-mode release | about 19 | about 80 minutes |
+| `tape-decode`, easy-mode release | about 19 | about 77 minutes |
+| `tape-decode`, generic x86-64 build | about 7.6 | about 3.3 hours |
+| `vhs-decode` v0.4.0, easy-mode AppImage | about 8.0 | about 3.1 hours |
 | `vhs-decode` v0.4.0 | about 8.6 | about 2.9 hours |
 | `vhs-decode` March 2026 | about 12.3 | about 2 hours |
 
