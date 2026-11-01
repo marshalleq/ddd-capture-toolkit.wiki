@@ -40,9 +40,29 @@ against **generic** is how much of that is the compiler alone.
 | `tape-decode@generic` | The same source built without CPU-specific instructions |
 | `vhs-decode@release` | Upstream's AppImage (Linux) |
 | `vhs-decode@REF` | Built from `external/vhs-decode` at `REF`, such as `vhs-decode@v0.4.0` or `vhs-decode@efc3818f`. Add `:generic` for a portable build |
-| `exe=PATH:KIND` | A program you already have. `KIND` is `tape-decode` or `vhs-decode` |
+| `ffmpeg@release` | The conda-forge ffmpeg package, in a scratch environment (what easy mode installs) |
+| `ffmpeg@native` | ffmpeg built for this CPU by `build-scripts/build-ffmpeg.sh` (what performance mode installs) |
+| `ffmpeg@generic` | The same ffmpeg built without CPU-specific instructions |
+| `exe=PATH:KIND` | A program you already have. `KIND` is `tape-decode`, `vhs-decode` or `ffmpeg` |
 
 With no `--variants`, the tool measures the `tape-decode` native and generic builds, plus the release binary on x86-64 Linux. A build that fails is reported with the reason and left out of the table. Nothing takes its place.
+
+## What it measures
+
+| Step | How | Which builds |
+|---|---|---|
+| **Decode** | The sample is decoded by each decoder build, with the toolkit's own command line | `tape-decode@...`, `vhs-decode@...` |
+| **Decode by cores** | The same decode on 2, 4, 8, 16 ... cores: `--cores 2,4,8,16`. It adds a table of frames per second by core count, which shows where more cores stop helping | the decoder builds |
+| **Export** | `tbc-video-export` with the toolkit's options (all threads, FFV1) turns the decoded sample into video, with each ffmpeg build | `ffmpeg@...` |
+| **Final mux** | The toolkit's mux command: copy the video, resample the audio to 96 kHz with libsoxr, encode it as FLAC | `ffmpeg@...` |
+
+To time export and mux, name at least one decoder variant as well as the ffmpeg builds. The sample is decoded once
+with the first decoder in the list and the result is reused for every ffmpeg build, so the ffmpeg builds are
+compared on identical input. Export and mux run unpinned on all cores. A ffmpeg without libsoxr cannot do the mux,
+and the table says so.
+
+**Audio alignment is not included.** The align step does not use ffmpeg: it runs `sox` and the alignment program
+(under `mono`), so a compiled ffmpeg cannot change it. It could be timed as a step of its own later.
 
 ## The sample
 
