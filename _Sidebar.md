@@ -8,6 +8,7 @@
 * [[Getting Started]]
 * [[Decoders]]
 * [[Pipeline Overview]]
+* [[Architecture]]
 * [[Workflow Control Centre]]
 
 ### Features
