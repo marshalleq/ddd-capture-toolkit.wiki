@@ -22,6 +22,7 @@ The validation pipeline is the heart of it. A three-tier compress check (always-
 |------|-------------|
 | [[Quick Start]] | From install to a decoded tape, on one page |
 | [[Getting Started]] | Installation and first-time setup |
+| [[Benchmarking]] | Measure the decoders on your own machine |
 | [[Decoders]] | tape-decode and vhs-decode: choosing, installing, speed |
 | [[Pipeline Overview]] | End-to-end view from capture to final mux |
 | [[Workflow Control Centre]] | The main interface |
