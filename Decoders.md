@@ -25,34 +25,59 @@ decode. `python3 check_dependencies.py` reports whether the chosen decoder is in
 `./setup.sh` installs both, in both modes. Run it again whenever you update the toolkit.
 
 - **Easy mode** takes the newest `tape-decode` release binary, built for the highest x86-64 level your
-  CPU supports. That release is older than the current source, so it is noticeably slower (about 19 fps
-  against about 35 on the same capture).
+  CPU supports. That release is older than the current source, so it is about half the speed (9.9 fps
+  against 22.9 on the same ten minutes of a real capture, on a Ryzen 9 9950X3D).
 - **Performance mode** fetches the current source and compiles it for your CPU. This is the fast one.
 
 ## Speed
 
-All the builds we measured, on every machine we tried:
+Measured on a real 52 minute PAL capture (a Kirby instructional video, 77,916 frames), four cores or threads per
+decode. Whole capture, `tape-decode` compiled for the CPU:
+
+| Machine | Frames/s | One hour of tape |
+|---|---|---|
+| Ryzen 9 9950X3D | 30.0 | 50 minutes |
+| Apple M1 Pro | 19.9 | 75 minutes |
+| Ryzen 7 5800X | 15.9 | 94 minutes |
+| Apple M2 (Air) | 15.6 | 96 minutes |
+
+**Speed depends on the tape.** Every machine decoded minutes 5 to 15 of that capture 1.6 to 1.9 times faster than
+minutes 30 to 40. The two stretches were recorded at different times (the top cover of the Duplicator's case was off for the
+first twenty minutes), so this does not show which of the two causes it. Compare tapes only by decoding the same
+section. The builds below all decode minutes 30 to 40, the slower stretch, so read them as a cautious figure.
 
 | Build (frames per second, higher is faster) | Ryzen 9 9950X3D | Ryzen 7 5800X | Apple M1 Pro | Apple M2 (Air) |
 |---|---|---|---|---|
-| **tape-decode**, compiled for the CPU (current source) | **35** | **25** | **28.5** | **30** |
-| tape-decode, easy-mode release (best x86-64 build for the CPU) | 19 | 13 | not built | not built |
-| tape-decode, generic x86-64 build | 7.6 | 5.9 | n/a | n/a |
-| vhs-decode v0.4.0, compiled | 8.6 | 4.6 | 5.2* | not tried |
-| vhs-decode v0.4.0, easy-mode AppImage | 8.0 | 4.5 | n/a | n/a |
-| vhs-decode March 2026, compiled | 12.3 | 6.7* | 7.1* | not tried |
+| **tape-decode**, compiled for the CPU | **22.9** | **12.8** | **15.4** | **12.1** |
+| tape-decode, easy-mode release (best x86-64 build for the CPU) | 9.9 | 6.4 | not built | not built |
+| tape-decode, generic build (no CPU-specific instructions) | 9.1 | 6.7 | 9.1 | 7.4 |
+| vhs-decode v0.4.0, compiled | 9.2 | 5.2 | 6.1 | not tried |
+| vhs-decode March 2026, compiled, reading `.lds` | 13.0 | 7.2 | 7.6 | not tried |
 
-Each figure is a typical result of two to six decodes of the same 26 second PAL capture (668 frames, FLAC), using four cores or
-threads. On the two Ryzens the decode is pinned to four cores; the Macs cannot pin, so they get four
-threads with the rest of the chip free. An hour of PAL is 90,000 frames, so divide by the figure: 35 frames/s
-is 43 minutes, 8.6 is 2.9 hours, 4.6 is 5.4 hours. With eight threads `tape-decode` reaches about 43 on the
-9950X3D, 42 on the M1 Pro and 36 on the M2. Figures marked * were measured on a 10 second sample
-instead (the M1 Pro `vhs-decode` rows, and the March 2026 row on the 5800X), where start-up time lowers every
-result a little; the rest are the 26 second capture. On the M1 Pro the March 2026 build read an uncompressed
-`.lds` and v0.4.0 read FLAC. The Air has no Python, so it was only run with `tape-decode`. The M2 binary was built on the M1 Mac
-for the M2 chip (`target-cpu=apple-m2`).
+- Compiled `tape-decode` is **2.0 to 2.3 times faster than the easy-mode release** and about **2.5 times faster
+  than `vhs-decode` v0.4.0** on every machine.
+- The CPU-specific instructions are worth 1.6 to 2.5 times (compiled against generic). The rest of the gap to the
+  release is that it is older than the current source.
+- `vhs-decode` v0.4.0 is 15 to 30 percent slower than the March 2026 build on every machine (both reading `.lds`).
+- The `tape-decode` easy-mode release holds about 5 GB of memory on Linux; the compiled build about 0.7 GB.
+- Peak memory on the Macs reads 5 to 10 GB for the same decode. That is how macOS counts a process, and we have
+  not looked into it further.
 
-`tape-decode` stops getting faster at about eight cores. The toolkit gives each decode four, which suits it. The same capture exported through `tbc-video-export` from both decoders gave the same frame count and the same dropout count, with luma PSNR averaging 45 dB between them. Check a few of your own tapes before relying on it for a master: it is a young decoder.
+**Cores.** `tape-decode` stops getting faster at about eight cores. Frames per second at 2, 4, 8 and more cores:
+
+| | 2 | 4 | 8 | more |
+|---|---|---|---|---|
+| Ryzen 9 9950X3D | 16.8 | 23.0 | 24.2 | 23.1 (16) |
+| Ryzen 7 5800X | 9.6 | 12.6 | 13.5 | |
+| Apple M1 Pro | 11.3 | 15.3 | 16.6 | 16.7 (10) |
+| Apple M2 (Air) | 11.2 | 11.9 | 12.1 | |
+
+The toolkit gives each decode four, which suits it. The Air, which has no fan, gains almost nothing beyond two.
+The same capture exported through `tbc-video-export` from both decoders gave the same frame count and the same dropout count, with luma PSNR averaging 45 dB between them. Check a few of your own tapes before relying on it for a master: it is a young decoder.
+
+Earlier, on one 26 second capture, `tape-decode` ran at 35, 25, 28.5 and 30 frames/s on the same four machines.
+Short samples flatter the decoder, so use the figures above. Raw results for every run are in
+`benchmark/published/kirby-2026-11` in the repository; see [[Benchmarking]].
 
 ## Recording at 20 MS/s
 
@@ -61,17 +86,18 @@ faster. The toolkit reads the rate a capture was recorded at from the file itsel
 tag, which `ddd-gui` writes) and tells the decoder, so a 20 MS/s capture decodes correctly with no setting to
 change. A capture that does not say its rate stops with a message rather than being guessed at.
 
-`tape-decode` on one 26 second PAL capture, resampled to 20 MS/s (the same recording, so only the rate differs):
+`tape-decode` on minutes 30 to 40 of the Kirby capture, resampled to 20 MS/s (the same recording, so only the rate differs):
 
-| Apple M1 Pro | 40 MS/s | 20 MS/s |
-|---|---|---|
-| 4 threads | 28.5 fps | 44 fps |
-| 8 threads | 42 fps | 67 fps |
+| | 40 MS/s | 20 MS/s | Faster by |
+|---|---|---|---|
+| Ryzen 9 9950X3D | 22.9 fps | 39.6 fps | 1.7 times |
+| Ryzen 7 5800X | 12.8 fps | 20.0 fps | 1.6 times |
+| Apple M1 Pro | 15.4 fps | 28.1 fps | 1.8 times |
 
-That is about 1.6 times faster, not twice, because some of the work does not depend on the rate. The luma of the
-20 MS/s decode matches the 40 MS/s one at 45.8 dB PSNR. For comparison, the maker of the Rust GUI reports about
+It is not twice as fast because some of the work does not depend on the rate. On a 26 second capture the luma of the
+20 MS/s decode matched the 40 MS/s one at 45.8 dB PSNR. For comparison, the maker of the Rust GUI reports about
 38 to 46 fps on a base M1 MacBook Pro and about 140 fps on an M4 Pro, recording video at 20 MS/s (or 16 MS/s).
-That agrees with our M1 Pro figure.
+Their figures were on short samples, so they are not directly comparable with ours.
 
 ## Differences
 

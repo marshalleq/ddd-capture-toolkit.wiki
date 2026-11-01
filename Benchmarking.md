@@ -82,9 +82,10 @@ A capture at 40 MS/s is about 120 GB an hour. A machine that cannot hold the who
   which read FLAC through a separate `ld-ldf-reader` program that may not be installed.
 - `--standard ntsc` for NTSC captures. An hour of tape is then 29.97 frames per second rather than 25.
 
-Pick a sample that stays much the same: a static scene, a lecture, a washing machine. Decode speed barely depends
-on the picture, so boring is right, but a very noisy tape or one full of dropouts makes the decoder do extra
-work. Say what the sample was whenever you publish a result.
+Pick a sample that stays much the same: a static scene, a lecture, a washing machine, and use a long one. Decode
+speed depends on the tape: two stretches of one capture differed by 1.6 to 1.9 times on every machine we tried, and a
+26 second sample ran faster than the same machine managed over the whole capture. Compare builds only on the same
+sample, and say what the sample was whenever you publish a result.
 
 ### Recorded at 20 MS/s
 
@@ -108,7 +109,9 @@ them. macOS cannot pin, so a decode there runs on four threads with the rest of 
 
 If another decode starts on the machine while a run is going, that run is marked disturbed and left out of the
 figures, and the tool waits up to two minutes for one already running to finish before it starts. Leave the
-machine alone while it runs.
+machine alone while it runs. A process counts as a decode only when the program itself is a decoder; a command that
+just mentions the name, such as `ps | grep tape-decode`, does not. (Earlier versions of the tool counted those, and
+the first run of the long Kirby benchmark was dropped on three machines for that reason.)
 
 ## Results
 
@@ -117,3 +120,35 @@ details) and `summary.md` (the table). Peak RAM is sampled once a second, so it 
 result, include the `summary.md`, the exact command, and what the sample was.
 
 The table in [[Decoders]] was produced with this method.
+
+## The Kirby run
+
+The figures in [[Decoders]] come from one long run on four machines (Ryzen 9 9950X3D, Ryzen 7 5800X, Apple M1 Pro and
+an M2 Air). The sample was a 52 minute PAL capture of a Kirby instructional video, recorded with a Philips DVP3050V.
+Each machine ran the same stages in turn: the whole capture; minutes 30 to 40 at 2, 4, 8 and more cores; native,
+generic and release builds; minutes 5 to 15; the same minutes 30 to 40 resampled to 20 MS/s; ffmpeg builds; and
+the older `vhs-decode` versions. The Air ran only the first four of those (it has no Python 3.10, ffmpeg or
+`vhs-decode`, and it was not given the 20 MS/s stage). The raw `results.json`, `results.csv` and `summary.md` of every stage are in
+`benchmark/published/kirby-2026-11/`.
+
+**What did not work, and what it means:**
+
+- **ffmpeg builds are not compared.** The stage failed on the 9950X3D (the scratch environment had no
+  `tbc-video-export`), and the native ffmpeg build could not download its source from ffmpeg.org on either Linux
+  machine. On the 5800X the stock conda ffmpeg and a generic build ran export at about the same speed (98.7 and
+  96.6 frames/s, ranges overlapping), and the generic build's final mux ran at 745 frames/s (about two minutes for an
+  hour). The conda ffmpeg cannot do the mux because it has no libsoxr. Whether a native ffmpeg is any faster is
+  unmeasured.
+- **The March 2026 `vhs-decode` on FLAC** failed on the 9950X3D and the M1 Pro ("Completed without handling any
+  frames") and worked on the 5800X (7.0 frames/s). We have not found out why. Its `.lds` figures are in the table.
+- **The Air** gained little from more than two cores and its full-capture run, at 15.6 frames/s, is about half the
+  speed of its 26 second test (30). We have not checked whether it was throttling.
+- **The lid.** The Domesday Duplicator is a board in a case, and for the first twenty minutes of the Kirby
+  recording the case's top cover (its "lid", nothing to do with a laptop) was off. Minutes 5 to 15 (lid off) decode
+  faster than minutes 30 to 40 (lid on), but they are different parts of the tape and we did not compare picture
+  quality. The experiment still has to be done properly.
+- **The slices.** A slice is a ten minute piece cut out of the whole capture so that the many tests do not each
+  need an hour. Every machine holds an identical copy of the whole capture (the checksums match). `obiwan` and the
+  5800X cut their own slices from it and the M1 Pro cut its own, so the slice files differ in a few bytes (the
+  encoder writes its own version into the header) but the FLAC audio checksums inside them are identical, so
+  they hold exactly the same recording. The Air was given copies of `obiwan`'s.

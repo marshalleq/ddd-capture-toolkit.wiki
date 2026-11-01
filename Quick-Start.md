@@ -58,7 +58,7 @@ The toolkit has two decoders and uses **tape-decode** (the fast Rust decoder) by
 
 | Decoder | Use it for |
 |---|---|
-| `tape-decode` (default) | Almost everything. About four times faster. FLAC captures only. |
+| `tape-decode` (default) | Almost everything. About two and a half times faster. FLAC captures only. |
 | `vhs-decode` | Segment mode, or captures that are not FLAC. |
 
 To switch, change the line in `config/config.json` and save:
