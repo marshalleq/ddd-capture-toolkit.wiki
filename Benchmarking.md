@@ -6,7 +6,7 @@ you can compare with other machines. It works on Linux and macOS. Windows is unt
 
 ```bash
 conda activate ddd-capture-toolkit
-python3 benchmark/bench.py --sample Capture.ddd.flac --seconds 20 --variants tape-decode,vhs-decode
+python3 benchmark/bench.py --sample Capture.ddd.flac --seconds 20 --variants tape-decode@native,tape-decode@generic
 ```
 
 Builds are made by the toolkit's own scripts in `build-scripts/` (the ones setup uses), into `benchmark/work/`.
@@ -22,7 +22,9 @@ how it was compiled, so the benchmark keeps them apart.
 | **native** | Compiled from source on your machine, told to use every instruction your CPU has (`-C target-cpu=native`). It runs only on that CPU model or newer. | `./setup.sh --performance` |
 | **generic** | The same source compiled for a plain baseline CPU, using no CPU-specific instructions (x86-64 version 1, or the basic ARM64 set). It runs on any machine of that kind, and is the slowest. | Nobody by choice. It is the control: native against generic is the pure effect of compiling for your CPU |
 | **release** | A prebuilt program the project published. For `tape-decode` it is the newest release binary, in the best x86-64 level your CPU supports (v1 to v4). For `vhs-decode` it is the AppImage. Nothing is compiled, and it may be older than the current source. | `./setup.sh` (easy mode) |
-| **installed** | Whatever is in your toolkit environment right now, whichever of the above made it. | Your current setup |
+
+What happens to be installed in your toolkit environment is written into the results so a result says what
+the machine runs, but it is never measured as such: you name the build you want.
 
 So **release** against **native** is what changing from easy mode to performance mode does to you, and **native**
 against **generic** is how much of that is the compiler alone.
@@ -33,7 +35,6 @@ against **generic** is how much of that is the compiler alone.
 
 | Variant | Meaning |
 |---|---|
-| `tape-decode`, `vhs-decode` | The installed ones |
 | `tape-decode@release` | namazso's newest release binary for this CPU (Linux x86-64) |
 | `tape-decode@native` | Built from source for this CPU. `@native:REF` builds a tag, branch or commit |
 | `tape-decode@generic` | The same source built without CPU-specific instructions |
@@ -41,7 +42,7 @@ against **generic** is how much of that is the compiler alone.
 | `vhs-decode@REF` | Built from `external/vhs-decode` at `REF`, such as `vhs-decode@v0.4.0` or `vhs-decode@efc3818f`. Add `:generic` for a portable build |
 | `exe=PATH:KIND` | A program you already have. `KIND` is `tape-decode` or `vhs-decode` |
 
-A build that fails is reported with the reason and left out of the table. Nothing takes its place.
+With no `--variants`, the tool measures the `tape-decode` native and generic builds, plus the release binary on x86-64 Linux. A build that fails is reported with the reason and left out of the table. Nothing takes its place.
 
 ## The sample
 

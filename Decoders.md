@@ -54,6 +54,25 @@ for the M2 chip (`target-cpu=apple-m2`).
 
 `tape-decode` stops getting faster at about eight cores. The toolkit gives each decode four, which suits it. The same capture exported through `tbc-video-export` from both decoders gave the same frame count and the same dropout count, with luma PSNR averaging 45 dB between them. Check a few of your own tapes before relying on it for a master: it is a young decoder.
 
+## Recording at 20 MS/s
+
+A recorder set to 20 million samples a second gives the decoder half as many samples, and it decodes much
+faster. The toolkit reads the rate a capture was recorded at from the file itself (the `DDD_SAMPLE_RATE_HZ`
+tag, which `ddd-gui` writes) and tells the decoder, so a 20 MS/s capture decodes correctly with no setting to
+change. A capture that does not say its rate stops with a message rather than being guessed at.
+
+`tape-decode` on one 26 second PAL capture, resampled to 20 MS/s (the same recording, so only the rate differs):
+
+| Apple M1 Pro | 40 MS/s | 20 MS/s |
+|---|---|---|
+| 4 threads | 28.5 fps | 44 fps |
+| 8 threads | 42 fps | 67 fps |
+
+That is about 1.6 times faster, not twice, because some of the work does not depend on the rate. The luma of the
+20 MS/s decode matches the 40 MS/s one at 45.8 dB PSNR. For comparison, the maker of the Rust GUI reports about
+38 to 46 fps on a base M1 MacBook Pro and about 140 fps on an M4 Pro, recording video at 20 MS/s (or 16 MS/s).
+That agrees with our M1 Pro figure.
+
 ## Differences
 
 | | `tape-decode` | `vhs-decode` |
