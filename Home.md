@@ -62,11 +62,11 @@ The measured speeds, for every build on several machines, are on the [[Decoders]
 
 | Platform | Status |
 |---|---|
-| Fedora (Linux) | First-class — the development and primary-test environment. Includes exact `/proc`-based compress progress and full CPU-affinity pinning. |
-| macOS | Groundwork in place — `environment-macos.yml`, platform detection, and an exact-progress path via `libproc`. Needs real-hardware testing; the code structure is verified against Apple's `<sys/proc_info.h>` headers but the path hasn't been exercised on a real Mac yet. **Testers welcome.** |
-| Windows | Groundwork in place — `environment-windows.yml` and platform conditionals throughout. Exact compress progress falls back to the output-bytes estimate (the native NT path requires admin and isn't built). **Testers welcome.** |
+| Linux (Fedora) | First-class, and the primary test platform. Includes exact `/proc`-based compress progress and full CPU-affinity pinning. |
+| macOS | First-class. Decoding with both `tape-decode` and `vhs-decode`, the export, and the [[Benchmarking]] tool are verified on an Apple M1 Pro and an M2. **Capturing on a Mac is not tested yet.** `./setup.sh --performance` builds both decoders for the Mac but has not been run end to end on one; easy mode has no prebuilt `tape-decode` for macOS, so use performance mode (or set `decoder_backend` to `vhs-decode`). Macs cannot pin a decode to cores, so the scheduler runs them unpinned. |
+| Windows | Groundwork in place: `environment-windows.yml` and platform conditionals throughout. Exact compress progress falls back to the output-bytes estimate. **Testers welcome.** |
 
-If you run it on macOS or Windows and something doesn't work, please open an issue — the failure modes will be the most informative input we can get.
+If you run it on Windows, or capture on macOS, and something doesn't work, please open an issue — the failure modes will be the most informative input we can get.
 
 ## The audio-sync problem (original use case)
 

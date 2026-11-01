@@ -66,6 +66,15 @@ and the table says so.
 
 ## The sample
 
+Drop a capture into `benchmark/samples/` and name it: `--sample kirby-pal`. `--list-samples` shows what is there. A
+`<name>.sample.json` beside the capture says what it is (description, `standard`, `player`, `tape`, notes), and all of
+it is copied into the results together with the sample's length, size and a fingerprint, so two people can tell
+whether they measured the same file. This is how a second copy of a tape from a different player becomes a second
+sample: drop it in under its own name and run the same command.
+
+A capture at 40 MS/s is about 120 GB an hour. A machine that cannot hold the whole thing can use part of it:
+`--seconds 600 --start 300` cuts ten minutes from the middle (about 20 GB of free space in the work folder).
+
 - `--sample FILE` is a `.ddd.flac` capture. `--seconds N --start S` cuts N seconds from it.
 - `--repeat-to SECONDS` repeats the sample until it is about that long, so a short boring capture becomes a long
   run (`--repeat-to 600` for ten minutes). The joins cost a moment of lost sync each, nothing more.
