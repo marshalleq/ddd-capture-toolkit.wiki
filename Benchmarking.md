@@ -131,18 +131,39 @@ the older `vhs-decode` versions. The Air ran only the first four of those (it ha
 `vhs-decode`, and it was not given the 20 MS/s stage). The raw `results.json`, `results.csv` and `summary.md` of every stage are in
 `benchmark/published/kirby-2026-11/`.
 
+**ffmpeg builds.** Export (`tbc-video-export`, FFV1) and the final mux of the same ten minutes, with the stock conda
+ffmpeg ("release"), one compiled for the CPU (native) and one compiled generic. The first attempt failed on both Linux
+machines (a dropped download and a missing exporter) and was re-run. Frames per second, two runs each:
+
+| | Ryzen 9 9950X3D | Ryzen 7 5800X |
+|---|---|---|
+| Export, release | 200.6 | 94.0 (89.7 to 98.3) |
+| Export, native | 200.6 | 102.2 (100.3 to 104.1) |
+| Export, generic | 200.5 | 94.4 (85.9 to 102.8) |
+| Mux, release | cannot (no libsoxr) | cannot (no libsoxr) |
+| Mux, native | 2,459 | 274 (197 to 352) |
+| Mux, generic | 2,703 | 394 (221 to 568) |
+
+The ffmpeg build makes no practical difference. On the 9950X3D the three exports are identical to within 0.1%. On the 5800X
+the native build is about 8% ahead of the others, but the ranges overlap, so we would not claim it. An hour of tape exports in
+7 minutes on the 9950X3D and about 16 on the 5800X, against a decode of 66 and 118 minutes, so the exporter is not where the time
+goes. The mux takes a minute to a few minutes per hour and varies a lot from run to run. What does matter is libsoxr: the conda
+ffmpeg does not have it and cannot do the toolkit's mux at all. The export holds a lot of memory (21 GB on the 9950X3D, 11 GB on the
+5800X) because `tbc-video-export` runs with `--threads 0`.
+
 **What did not work, and what it means:**
 
-- **ffmpeg builds are not compared.** The stage failed on the 9950X3D (the scratch environment had no
-  `tbc-video-export`), and the native ffmpeg build could not download its source from ffmpeg.org on either Linux
-  machine. On the 5800X the stock conda ffmpeg and a generic build ran export at about the same speed (98.7 and
-  96.6 frames/s, ranges overlapping), and the generic build's final mux ran at 745 frames/s (about two minutes for an
-  hour). The conda ffmpeg cannot do the mux because it has no libsoxr. Whether a native ffmpeg is any faster is
-  unmeasured.
 - **The March 2026 `vhs-decode` on FLAC** failed on the 9950X3D and the M1 Pro ("Completed without handling any
-  frames") and worked on the 5800X (7.0 frames/s). We have not found out why. Its `.lds` figures are in the table.
-- **The Air** gained little from more than two cores and its full-capture run, at 15.6 frames/s, is about half the
-  speed of its 26 second test (30). We have not checked whether it was throttling.
+  frames") and worked on the 5800X (7.0 frames/s). The cause is the machines, not the decoder. That older build
+  reads FLAC by running a separate `ld-ldf-reader` program found on the path, and each machine had a different one.
+  The 5800X has the compiled C reader the old build expects. The 9950X3D has the newer Python reader, which takes
+  different arguments. The M1 Pro has a stray `/usr/local/bin/ld-ldf-reader` that will not even start, because it
+  wants a Homebrew ffmpeg library (`libavformat.61`) that is not installed. Reading `.lds` avoids the reader, which is
+  why the `.lds` figures are the ones in the table.
+- **The Air** is fanless and gets hot during a long decode. Its whole-capture speed (15.6 frames/s) is about half
+  its 26 second test (30), and it gained almost nothing from more than two cores, which fits a chip that slows
+  itself down to cool off. We did not record temperatures or the speed over time, so we cannot say how many minutes
+  in it slowed.
 - **The lid.** The Domesday Duplicator is a board in a case, and for the first twenty minutes of the Kirby
   recording the case's top cover (its "lid", nothing to do with a laptop) was off. Minutes 5 to 15 (lid off) decode
   faster than minutes 30 to 40 (lid on), but they are different parts of the tape and we did not compare picture
