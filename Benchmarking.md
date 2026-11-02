@@ -160,10 +160,7 @@ ffmpeg does not have it and cannot do the toolkit's mux at all. The export holds
   different arguments. The M1 Pro has a stray `/usr/local/bin/ld-ldf-reader` that will not even start, because it
   wants a Homebrew ffmpeg library (`libavformat.61`) that is not installed. Reading `.lds` avoids the reader, which is
   why the `.lds` figures are the ones in the table.
-- **The Air** is fanless and gets hot during a long decode. Its whole-capture speed (15.6 frames/s) is about half
-  its 26 second test (30), and it gained almost nothing from more than two cores, which fits a chip that slows
-  itself down to cool off. We did not record temperatures or the speed over time, so we cannot say how many minutes
-  in it slowed.
+- **The Air** is fanless and slows down within minutes of a sustained decode; see the next section.
 - **The lid.** The Domesday Duplicator is a board in a case, and for the first twenty minutes of the Kirby
   recording the case's top cover (its "lid", nothing to do with a laptop) was off. Minutes 5 to 15 (lid off) decode
   faster than minutes 30 to 40 (lid on), but they are different parts of the tape and we did not compare picture
@@ -173,3 +170,37 @@ ffmpeg does not have it and cannot do the toolkit's mux at all. The export holds
   5800X cut their own slices from it and the M1 Pro cut its own, so the slice files differ in a few bytes (the
   encoder writes its own version into the header) but the FLAC audio checksums inside them are identical, so
   they hold exactly the same recording. The Air was given copies of `obiwan`'s.
+
+## The Air under a long decode
+
+A fanless MacBook Air gets hot, so a long decode there does not run at the speed of a short one. `benchmark/thermal.py`
+measures it: the machine sits idle first, a 45 second probe decode is timed while it is cool, then the same ten minutes
+of tape is decoded over and over while the CPU clock, CPU power and macOS's thermal pressure are logged every ten seconds.
+It stops twenty minutes after it sees the machine slow down, then repeats the probe now and then until the speed is back.
+(Apple silicon gives a program no die temperature, so the clock, power and thermal pressure are the evidence.)
+
+The M2 Air (16 GB, plugged in, lid open), after 20 minutes idle, with `tape-decode` on four threads:
+
+| Minutes into the decode | Decode speed | CPU clock | CPU power | Thermal pressure |
+|---|---|---|---|---|
+| 0 to 2 | 29.7 fps | 3184 MHz | 18.1 W | Nominal |
+| 2 to 4 | 20.5 fps | 2988 MHz | 15.1 W | Moderate, then Heavy |
+| 6 to 8 | 10.8 fps | 2579 MHz | 9.4 W | Heavy |
+| 12 to 14 | 10.7 fps | 2497 MHz | 8.6 W | Heavy |
+| 24 to 26 | 10.2 fps | 2388 MHz | 7.7 W | Heavy |
+
+- **It slows after about 4 minutes** and has settled at about a third of its cool speed by minute 6. The clock falls by a
+  quarter and the power by more than half. macOS reported Moderate pressure at 2.2 minutes and Heavy soon after.
+- **Straight afterwards** a probe ran at 23.1 fps against 29.8 when cool, and it was back to 30.7 after **6 minutes idle**. So
+  it recovers quickly, which suggests the cool baseline needs only a few minutes idle rather than the 20 we used.
+- **The speed is not only heat.** It came back to 23 fps between minutes 18 and 22 while the clock stayed low, because the
+  loop had started the ten minutes of tape again and the first stretch of it decodes faster (the picture matters; see
+  above). Read the clock and power columns as the thermal evidence and the speed as a mix of the two.
+- **What this means for the whole-capture figure.** The Air's 15.6 fps over 52 minutes is the throttled speed averaged with
+  the faster, easier stretches of the tape. An hour of tape on a fanless Air takes well over the 96 minutes quoted if it
+  is a hard tape, and the machine will be running at about a third of its cool speed for most of it.
+- **The cool baseline here** was 20 minutes idle with the machine on AC power (load average 2.4 falling to 1.0, thermal
+  pressure Nominal). We did not measure how long it takes to cool without a fan beyond the probe recovering in 6 minutes.
+
+Results: `benchmark/published/thermal-2026-11/air/`.
+
