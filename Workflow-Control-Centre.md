@@ -284,6 +284,7 @@ The `stage` step is purely organisational — it tidies the archive folder. It d
 - **`force` deletes first** — running `force 2d` deletes existing decode outputs before queuing, so the matrix doesn't briefly mis-read leftover files as `COMPLETE`. The same isn't (yet) true of other steps; check the cell goes through `PROCESSING` not straight to `COMPLETE` if in doubt.
 - **`Nmv` is the gate** — never delete a `.lds` without first running `Nmv` and seeing a `.ldf.validated` sidecar appear. The wiki page [[Compress Validation]] explains why.
 - **`.sha256` sidecars are portable** — every hashed file gets a `<file>.sha256` companion in `sha256sum -c` format. Anyone with stock `sha256sum` / `shasum` / `Get-FileHash` can verify the file without this toolkit.
+- **Debugging the matrix** — if a cell shows a status you don't expect, start the toolkit with `DDD_WORKFLOW_DEBUG=1 python3 ddd_main_menu.py` and read `workflow_debug.log`. It's off by default because it's verbose and costs CPU on every refresh. See [[Troubleshooting#workflow-debug-log-ddd_workflow_debug1|Troubleshooting → Workflow debug log]].
 - **`stage` is reversible** — it moves, doesn't delete. You can `unstage` at any time. Only `rm -rf` the `.intermediate/` directory when you're satisfied.
 
 ## Related pages

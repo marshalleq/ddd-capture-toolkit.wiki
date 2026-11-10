@@ -153,7 +153,7 @@ If a previous run of a step (decode, export, align, final-mux) crashed, was kill
 Each pipeline step checks for an existing output file before running. The check doesn't distinguish between "a real previous successful run" and "a broken leftover from a failed run", so any file in the way blocks the new run.
 
 **Workaround:**
-1. Identify the offending file from the error message in `workflow_debug.log` or the job's error output
+1. Identify the offending file from the error message in the job's error output (or `workflow_debug.log`, if you started with debug logging on; see [Log Files](#log-files))
 2. Delete it manually:
    ```bash
    ls -la /path/to/ProjectName_final.mkv       # confirm it's the suspect (often 0 bytes)
@@ -248,12 +248,24 @@ Check log files for detailed error information:
 # Job queue log
 cat logs/job_queue.log
 
-# Workflow debug log
+# Workflow debug log (only written with DDD_WORKFLOW_DEBUG=1, see below)
 cat workflow_debug.log
 
 # Tail logs in real-time
 tail -f logs/job_queue.log
 ```
+
+### Workflow debug log (`DDD_WORKFLOW_DEBUG=1`)
+
+`workflow_debug.log` is **off by default**. It records what the Workflow Control Centre sees on every refresh: each job in the queue history and its status, how each matrix cell was worked out, and progress parsing. It's very verbose, adding several megabytes per session, and writing it costs noticeable CPU, so turn it on only while you're chasing a problem with the control centre.
+
+Start the toolkit with the variable set:
+
+```bash
+DDD_WORKFLOW_DEBUG=1 python3 ddd_main_menu.py
+```
+
+The log is written to `workflow_debug.log` in the toolkit directory, the directory you launched from. It's cleared each time the control centre opens. Start the toolkit normally again to turn it off.
 
 ## Configuration Reset
 
